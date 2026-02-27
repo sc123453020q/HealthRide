@@ -1,0 +1,1945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HealthRide — Emergency Ambulance Platform</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root {
+    --red: #E8192C;
+    --red-dark: #B5101E;
+    --red-light: #FFF0F1;
+    --red-glow: rgba(232,25,44,0.14);
+    --blue: #1A56DB;
+    --blue-dark: #1245B0;
+    --blue-light: #EFF6FF;
+    --white: #FFFFFF;
+    --off-white: #F7F8FC;
+    --surface: #FFFFFF;
+    --surface2: #F0F4FF;
+    --border: #DDE3F0;
+    --border-strong: #C4CFEA;
+    --text: #0F1B35;
+    --text2: #3D4F74;
+    --muted: #7888A8;
+    --green: #0D9F5A;
+    --green-light: #ECFDF5;
+    --amber: #D97706;
+    --amber-light: #FFFBEB;
+    --font-head: 'Syne', sans-serif;
+    --font-body: 'DM Sans', sans-serif;
+    --shadow-sm: 0 1px 4px rgba(15,27,53,0.07);
+    --shadow-md: 0 4px 16px rgba(15,27,53,0.10);
+    --shadow-lg: 0 12px 40px rgba(15,27,53,0.13);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--off-white); color:var(--text); font-family:var(--font-body); min-height:100vh; overflow-x:hidden; }
+
+  /* PORTAL SELECTOR */
+  #portal-select {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(160deg, #fff 0%, #EFF6FF 50%, #FFF0F1 100%);
+    padding: 40px 20px;
+  }
+  .logo { font-family:var(--font-head); font-size:2.4rem; font-weight:800; letter-spacing:-1px; margin-bottom:8px; color:var(--text); }
+  .logo span { color:var(--red); }
+  .tagline { color:var(--muted); font-size:1rem; margin-bottom:56px; letter-spacing:0.3px; }
+  .portal-cards { display:flex; gap:24px; flex-wrap:wrap; justify-content:center; }
+  .portal-card {
+    background: var(--white);
+    border: 1.5px solid var(--border);
+    border-radius: 20px;
+    padding: 36px 32px;
+    width: 220px;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(.23,1.1,.62,1);
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+  }
+  .portal-card::before {
+    content:'';
+    position:absolute; inset:0;
+    background: linear-gradient(160deg, rgba(232,25,44,0.04), rgba(26,86,219,0.05));
+    opacity:0; transition:opacity 0.3s;
+  }
+  .portal-card:hover { transform:translateY(-6px); border-color:var(--red); box-shadow:0 20px 50px rgba(232,25,44,0.12); }
+  .portal-card:hover::before { opacity:1; }
+  .portal-icon { font-size:2.8rem; margin-bottom:16px; display:block; }
+  .portal-card h3 { font-family:var(--font-head); font-size:1.1rem; font-weight:700; margin-bottom:8px; color:var(--text); }
+  .portal-card p { color:var(--muted); font-size:0.82rem; line-height:1.5; }
+
+  /* SCREENS */
+  .screen { display:none; min-height:100vh; background:var(--off-white); }
+  .screen.active { display:flex; flex-direction:column; }
+
+  /* TOP BAR */
+  .topbar {
+    background:var(--white);
+    border-bottom:2px solid var(--border);
+    padding:14px 24px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    position:sticky; top:0; z-index:100;
+    box-shadow: var(--shadow-sm);
+  }
+  .topbar .logo-sm { font-family:var(--font-head); font-size:1.3rem; font-weight:800; color:var(--text); }
+  .topbar .logo-sm span { color:var(--red); }
+  .back-btn {
+    background:none; border:1.5px solid var(--border); color:var(--muted);
+    padding:7px 16px; border-radius:8px; cursor:pointer; font-family:var(--font-body);
+    font-size:0.85rem; transition:all 0.2s;
+  }
+  .back-btn:hover { border-color:var(--red); color:var(--red); background:var(--red-light); }
+  .role-badge {
+    background:var(--red); color:#fff; font-family:var(--font-head);
+    font-size:0.72rem; font-weight:700; padding:4px 12px; border-radius:20px; letter-spacing:1px; text-transform:uppercase;
+  }
+  .role-badge.hospital { background:var(--blue); }
+  .role-badge.driver { background:var(--green); }
+
+  /* CONTENT */
+  .content { flex:1; padding:28px 24px; max-width:860px; margin:0 auto; width:100%; }
+
+  /* STEP PANELS */
+  .step-panel { display:none; }
+  .step-panel.active { display:block; }
+
+  /* FORM */
+  .form-section { background:var(--white); border:1.5px solid var(--border); border-radius:16px; padding:28px; margin-bottom:20px; box-shadow:var(--shadow-sm); }
+  .form-section h2 { font-family:var(--font-head); font-size:1.2rem; font-weight:700; margin-bottom:6px; color:var(--text); }
+  .form-section p { color:var(--muted); font-size:0.85rem; margin-bottom:24px; }
+  .form-group { margin-bottom:18px; }
+  .form-group label { display:block; font-size:0.82rem; color:var(--text2); margin-bottom:6px; font-weight:600; }
+  .form-group input, .form-group select, .form-group textarea {
+    width:100%; background:var(--off-white); border:1.5px solid var(--border);
+    color:var(--text); padding:11px 14px; border-radius:10px; font-family:var(--font-body);
+    font-size:0.9rem; transition:border 0.2s,box-shadow 0.2s; outline:none;
+  }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+    border-color:var(--blue); box-shadow:0 0 0 3px rgba(26,86,219,0.1);
+    background:var(--white);
+  }
+  .form-group select option { background:var(--white); color:var(--text); }
+  .form-row { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+
+  /* BUTTONS */
+  .btn {
+    padding:13px 28px; border-radius:10px; border:none; cursor:pointer;
+    font-family:var(--font-head); font-weight:700; font-size:0.9rem; transition:all 0.2s;
+    letter-spacing:0.3px;
+  }
+  .btn-primary { background:var(--red); color:#fff; width:100%; box-shadow:0 2px 8px rgba(232,25,44,0.25); }
+  .btn-primary:hover { background:var(--red-dark); box-shadow:0 6px 20px rgba(232,25,44,0.3); transform:translateY(-1px); }
+  .btn-outline { background:var(--white); border:1.5px solid var(--border); color:var(--text2); }
+  .btn-outline:hover { border-color:var(--red); color:var(--red); background:var(--red-light); }
+  .btn-green { background:var(--green); color:#fff; box-shadow:0 2px 8px rgba(13,159,90,0.2); }
+  .btn-green:hover { box-shadow:0 6px 18px rgba(13,159,90,0.3); transform:translateY(-1px); }
+  .btn-blue { background:var(--blue); color:#fff; box-shadow:0 2px 8px rgba(26,86,219,0.2); }
+  .btn-blue:hover { background:var(--blue-dark); box-shadow:0 6px 18px rgba(26,86,219,0.3); transform:translateY(-1px); }
+
+  /* TAGS */
+  .tag { display:inline-block; padding:5px 12px; border-radius:20px; font-size:0.75rem; font-weight:600; margin:3px; cursor:pointer; border:1.5px solid var(--border); color:var(--muted); background:var(--white); transition:all 0.2s; }
+  .tag:hover { border-color:var(--blue); color:var(--blue); }
+  .tag.selected { background:var(--red); color:#fff; border-color:var(--red); }
+
+  /* MAP MOCK */
+  .map-container {
+    background:var(--surface2);
+    border:1.5px solid var(--border);
+    border-radius:16px;
+    height:260px;
+    position:relative;
+    overflow:hidden;
+    margin-bottom:20px;
+  }
+  .map-grid {
+    position:absolute; inset:0;
+    background-image: linear-gradient(rgba(26,86,219,0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(26,86,219,0.05) 1px, transparent 1px);
+    background-size: 30px 30px;
+  }
+  .map-road-h { position:absolute; height:2px; background:rgba(26,86,219,0.12); left:0; right:0; }
+  .map-road-v { position:absolute; width:2px; background:rgba(26,86,219,0.12); top:0; bottom:0; }
+  .map-pin {
+    position:absolute; width:36px; height:36px;
+    transform:translate(-50%,-100%);
+    display:flex; flex-direction:column; align-items:center;
+  }
+  .map-pin-icon {
+    width:36px; height:36px; border-radius:50% 50% 50% 0;
+    transform:rotate(-45deg);
+    display:flex; align-items:center; justify-content:center;
+    font-size:1rem;
+    box-shadow:0 4px 12px rgba(0,0,0,0.2);
+  }
+  .map-pin-icon.patient { background:var(--red); }
+  .map-pin-icon.hospital-pin { background:var(--blue); }
+  .map-pin-icon.driver-pin { background:var(--green); }
+  .map-pin-inner { transform:rotate(45deg); }
+  .map-pulse {
+    position:absolute; width:60px; height:60px; border-radius:50%;
+    background:var(--red-glow); top:50%; left:50%;
+    transform:translate(-50%,-50%);
+    animation:pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{transform:translate(-50%,-50%) scale(1);opacity:0.7;} 50%{transform:translate(-50%,-50%) scale(1.8);opacity:0;} }
+  .map-route {
+    position:absolute; top:45%; left:30%; width:40%; height:3px;
+    background:linear-gradient(90deg, var(--green), var(--blue));
+    border-radius:2px;
+  }
+  .map-route::after {
+    content:''; position:absolute; right:-6px; top:-4px;
+    border:5px solid transparent; border-left-color:var(--blue);
+  }
+
+  /* HOSPITAL CARDS */
+  .hospital-list { display:flex; flex-direction:column; gap:16px; }
+  .hospital-card {
+    background:var(--white); border:1.5px solid var(--border); border-radius:16px; padding:20px;
+    cursor:pointer; transition:all 0.2s; box-shadow:var(--shadow-sm);
+  }
+  .hospital-card:hover, .hospital-card.selected { border-color:var(--blue); box-shadow:0 6px 24px rgba(26,86,219,0.1); }
+  .hospital-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px; }
+  .hospital-name { font-family:var(--font-head); font-weight:700; font-size:1rem; color:var(--text); }
+  .hospital-dist { color:var(--muted); font-size:0.8rem; }
+  .hospital-facilities { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+  .facility-badge {
+    background:var(--blue-light); color:var(--blue); border:1px solid rgba(26,86,219,0.15);
+    font-size:0.72rem; padding:3px 9px; border-radius:6px; font-weight:600;
+  }
+  .beds-row { display:flex; gap:10px; }
+  .bed-stat { background:var(--off-white); border:1.5px solid var(--border); border-radius:8px; padding:8px 14px; font-size:0.78rem; }
+  .bed-stat .num { font-family:var(--font-head); font-size:1.1rem; font-weight:700; }
+  .bed-stat .num.green { color:var(--green); }
+  .bed-stat .num.red { color:var(--red); }
+  .bed-stat .lbl { color:var(--muted); font-size:0.7rem; }
+
+  /* BOOKING CONFIRM */
+  .booking-confirm {
+    background:var(--white); border:1.5px solid #C8F5E0; border-radius:16px;
+    padding:28px; text-align:center; margin-bottom:20px; box-shadow:var(--shadow-sm);
+  }
+  .confirm-icon { font-size:3rem; margin-bottom:12px; }
+  .confirm-title { font-family:var(--font-head); font-size:1.4rem; font-weight:800; margin-bottom:8px; color:var(--text); }
+  .confirm-detail { color:var(--muted); font-size:0.9rem; margin-bottom:6px; }
+  .eta-badge { display:inline-block; background:var(--green); color:#fff; font-family:var(--font-head); font-weight:700; font-size:1.8rem; padding:12px 28px; border-radius:12px; margin:16px 0; box-shadow:0 4px 16px rgba(13,159,90,0.25); }
+  .eta-badge small { font-size:0.9rem; font-weight:400; }
+  .bed-assigned { background:var(--blue-light); border:1.5px solid rgba(26,86,219,0.2); border-radius:10px; padding:14px; margin-top:16px; }
+  .bed-assigned .num { font-family:var(--font-head); font-size:2rem; color:var(--blue); font-weight:800; }
+
+  /* TRACKING BAR */
+  .tracking-bar { display:flex; justify-content:space-between; margin:24px 0; position:relative; }
+  .tracking-bar::before { content:''; position:absolute; top:16px; left:16px; right:16px; height:2px; background:var(--border); z-index:0; }
+  .tracking-bar::after { content:''; position:absolute; top:16px; left:16px; width:66%; height:2px; background:var(--green); z-index:1; transition:width 0.5s; }
+  .track-step { display:flex; flex-direction:column; align-items:center; z-index:2; }
+  .track-dot { width:32px; height:32px; border-radius:50%; background:var(--white); border:2px solid var(--border); display:flex; align-items:center; justify-content:center; font-size:0.9rem; margin-bottom:6px; box-shadow:var(--shadow-sm); }
+  .track-dot.done { background:var(--green); border-color:var(--green); color:#fff; }
+  .track-dot.active { background:var(--red); border-color:var(--red); color:#fff; animation:beat 1s infinite; }
+  @keyframes beat { 0%,100%{box-shadow:0 0 0 0 var(--red-glow);} 50%{box-shadow:0 0 0 8px rgba(232,25,44,0);} }
+  .track-label { font-size:0.7rem; color:var(--muted); text-align:center; }
+
+  /* HOSPITAL DASHBOARD */
+  .orders-grid { display:grid; gap:16px; }
+  .order-card {
+    background:var(--white); border:1.5px solid var(--border); border-radius:16px; padding:22px;
+    border-left:4px solid var(--red); box-shadow:var(--shadow-sm);
+    animation:slideIn 0.4s ease;
+  }
+  @keyframes slideIn { from{transform:translateX(-10px);opacity:0;} to{transform:none;opacity:1;} }
+  .order-card.assigned { border-left-color:var(--green); }
+  .order-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+  .patient-name { font-family:var(--font-head); font-size:1rem; font-weight:700; color:var(--text); }
+  .status-pill { font-size:0.72rem; font-weight:700; padding:4px 10px; border-radius:20px; }
+  .status-pill.new { background:var(--red-light); color:var(--red); border:1px solid rgba(232,25,44,0.2); }
+  .status-pill.assigned { background:var(--green-light); color:var(--green); border:1px solid rgba(13,159,90,0.2); }
+  .order-info { color:var(--text2); font-size:0.82rem; margin-bottom:12px; line-height:1.7; }
+  .bed-assign-box { background:var(--off-white); border:1.5px solid var(--border); border-radius:10px; padding:14px; display:flex; align-items:center; justify-content:space-between; }
+  .bed-assign-box .bed-no { font-family:var(--font-head); font-size:1.3rem; font-weight:800; color:var(--blue); }
+  .ward-badge { font-size:0.75rem; color:var(--muted); }
+
+  /* DRIVER */
+  .driver-map { background:var(--surface2); border-radius:16px; height:320px; position:relative; overflow:hidden; margin-bottom:20px; }
+  .driver-info-card { background:var(--white); border:1.5px solid var(--border); border-radius:16px; padding:22px; box-shadow:var(--shadow-sm); }
+  .patient-card-header { display:flex; align-items:center; gap:16px; margin-bottom:16px; }
+  .avatar { width:52px; height:52px; border-radius:50%; background:var(--red); display:flex; align-items:center; justify-content:center; font-size:1.4rem; flex-shrink:0; color:#fff; }
+  .patient-details h3 { font-family:var(--font-head); font-size:1rem; font-weight:700; color:var(--text); }
+  .patient-details p { color:var(--muted); font-size:0.82rem; }
+  .info-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:16px; }
+  .info-item { background:var(--off-white); border:1.5px solid var(--border); border-radius:10px; padding:12px; }
+  .info-item .val { font-family:var(--font-head); font-size:1rem; font-weight:700; margin-bottom:2px; color:var(--text); }
+  .info-item .key { color:var(--muted); font-size:0.72rem; }
+  .emergency-strip { background:var(--red-light); border:1.5px solid rgba(232,25,44,0.2); border-radius:10px; padding:12px 16px; font-size:0.85rem; color:var(--text); }
+  .emergency-strip strong { color:var(--red); }
+
+  /* LOGIN BOX */
+  .login-box { background:var(--white); border:1.5px solid var(--border); border-radius:20px; padding:40px; width:100%; max-width:400px; box-shadow:var(--shadow-lg); }
+  .login-box h2 { font-family:var(--font-head); font-size:1.5rem; font-weight:800; margin-bottom:4px; color:var(--text); }
+  .login-box p { color:var(--muted); font-size:0.85rem; margin-bottom:28px; }
+  .divider { display:flex; align-items:center; gap:12px; margin:16px 0; }
+  .divider::before, .divider::after { content:''; flex:1; height:1px; background:var(--border); }
+  .divider span { color:var(--muted); font-size:0.78rem; }
+  .social-btn { width:100%; background:var(--off-white); border:1.5px solid var(--border); color:var(--text2); padding:12px; border-radius:10px; cursor:pointer; font-family:var(--font-body); font-size:0.9rem; margin-bottom:10px; transition:all 0.2s; }
+  .social-btn:hover { border-color:var(--blue); color:var(--blue); background:var(--blue-light); }
+
+  /* STATS ROW */
+  .stats-row { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:24px; }
+  .stat-card { background:var(--white); border:1.5px solid var(--border); border-radius:14px; padding:18px; text-align:center; box-shadow:var(--shadow-sm); }
+  .stat-card .num { font-family:var(--font-head); font-size:1.6rem; font-weight:800; margin-bottom:4px; }
+  .stat-card .lbl { color:var(--muted); font-size:0.75rem; }
+
+  /* UTILS */
+  .text-muted { color:var(--muted); }
+  .text-green { color:var(--green); }
+  .text-red { color:var(--red); }
+  .text-blue { color:var(--blue); }
+  .mt-16 { margin-top:16px; }
+  .flex-between { display:flex; justify-content:space-between; align-items:center; }
+  hr.sep { border:none; border-top:1.5px solid var(--border); margin:20px 0; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width:6px; }
+  ::-webkit-scrollbar-track { background:var(--off-white); }
+  ::-webkit-scrollbar-thumb { background:var(--border-strong); border-radius:3px; }
+
+  /* PROFILE */
+  .profile-info-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .profile-info-item { background:var(--off-white); border:1.5px solid var(--border); border-radius:10px; padding:12px 14px; }
+  .profile-info-item .pkey { font-size:0.7rem; color:var(--muted); margin-bottom:4px; text-transform:uppercase; letter-spacing:0.5px; font-weight:600; }
+  .profile-info-item .pval { font-size:0.9rem; font-weight:500; word-break:break-word; color:var(--text); }
+  .profile-info-item.full { grid-column:1/-1; }
+  .profile-med-row { display:flex; align-items:flex-start; gap:10px; padding:10px 0; border-bottom:1.5px solid var(--border); }
+  .profile-med-row:last-child { border-bottom:none; }
+  .profile-med-row .mkey { color:var(--muted); font-size:0.78rem; min-width:110px; flex-shrink:0; font-weight:600; }
+  .profile-med-row .mval { font-size:0.85rem; color:var(--text); }
+
+  /* FILTER PILLS */
+  .filter-pill {
+    padding:8px 16px; border-radius:20px; border:1.5px solid var(--border);
+    background:var(--white); color:var(--muted); cursor:pointer; white-space:nowrap;
+    font-family:var(--font-head); font-size:0.78rem; font-weight:600; transition:all 0.2s;
+    box-shadow:var(--shadow-sm);
+  }
+  .filter-pill.active { background:var(--red); color:#fff; border-color:var(--red); box-shadow:0 2px 10px rgba(232,25,44,0.2); }
+  .filter-pill:hover { border-color:var(--blue); color:var(--blue); background:var(--blue-light); }
+
+  /* REG STEPS */
+  .reg-step { animation: fadeIn 0.25s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px);} to{opacity:1;transform:none;} }
+</style>
+</head>
+<body>
+
+<!-- ======= PORTAL SELECT ======= -->
+<div id="portal-select">
+
+  <!-- Hero stripe -->
+  <div style="position:absolute;top:0;left:0;right:0;height:5px;background:linear-gradient(90deg,var(--red) 0%,var(--blue) 100%);"></div>
+
+  <!-- Logo -->
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+    <div style="width:42px;height:42px;background:var(--red);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;box-shadow:0 4px 14px rgba(232,25,44,0.3);">🚑</div>
+    <div class="logo" style="margin-bottom:0;">Health<span>Ride</span></div>
+  </div>
+  <p class="tagline">Emergency Ambulance Platform — Choose Your Portal</p>
+
+  <!-- Cards -->
+  <div class="portal-cards">
+
+    <div class="portal-card" onclick="enterPortal('patient')" style="border-top:3px solid var(--red);">
+      <div style="width:56px;height:56px;background:var(--red-light);border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:1.8rem;margin:0 auto 16px;">🚑</div>
+      <h3>Patient</h3>
+      <p>Book ambulance, track in real‑time, view hospitals near you</p>
+      <div style="margin-top:18px;background:var(--red);color:#fff;padding:8px 0;border-radius:8px;font-family:'Syne',sans-serif;font-size:0.8rem;font-weight:700;letter-spacing:0.5px;">Enter →</div>
+    </div>
+
+    <div class="portal-card" onclick="enterPortal('hospital')" style="border-top:3px solid var(--blue);">
+      <div style="width:56px;height:56px;background:var(--blue-light);border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:1.8rem;margin:0 auto 16px;">🏥</div>
+      <h3>Hospital</h3>
+      <p>Receive incoming orders, manage beds, assign patients</p>
+      <div style="margin-top:18px;background:var(--blue);color:#fff;padding:8px 0;border-radius:8px;font-family:'Syne',sans-serif;font-size:0.8rem;font-weight:700;letter-spacing:0.5px;">Enter →</div>
+    </div>
+
+    <div class="portal-card" onclick="enterPortal('driver')" style="border-top:3px solid var(--green);">
+      <div style="width:56px;height:56px;background:var(--green-light);border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:1.8rem;margin:0 auto 16px;">🚗</div>
+      <h3>Driver</h3>
+      <p>Navigate to patients, view medical info and route</p>
+      <div style="margin-top:18px;background:var(--green);color:#fff;padding:8px 0;border-radius:8px;font-family:'Syne',sans-serif;font-size:0.8rem;font-weight:700;letter-spacing:0.5px;">Enter →</div>
+    </div>
+
+  </div>
+
+  <!-- Footer strip -->
+  <p style="margin-top:48px;color:var(--muted);font-size:0.78rem;">🔒 Secured · NABH Compliant · 24/7 Available</p>
+</div>
+
+<!-- ======= PATIENT PORTAL ======= -->
+<div id="screen-patient" class="screen">
+
+  <!-- ══════════════════════════════════════════
+       LAYER 1 — AUTH (Login / Signup wizard)
+  ══════════════════════════════════════════ -->
+  <div id="patient-auth" style="min-height:100vh;display:flex;flex-direction:column;">
+    <div class="topbar">
+      <button class="back-btn" onclick="goHome()">← Home</button>
+      <div class="logo-sm">Health<span>Ride</span></div>
+      <span class="role-badge">Patient</span>
+    </div>
+
+    <div style="flex:1;display:flex;align-items:center;justify-content:center;padding:24px;background:linear-gradient(160deg,#fff 0%,#EFF6FF 60%,#FFF0F1 100%);">
+      <div style="background:var(--white);border:1.5px solid var(--border);border-radius:24px;padding:40px;width:100%;max-width:460px;box-shadow:0 8px 40px rgba(15,27,53,0.12);">
+
+        <!-- Tab switcher -->
+        <div style="display:flex;background:var(--off-white);border-radius:12px;padding:4px;margin-bottom:28px;border:1.5px solid var(--border);">
+          <button id="tab-login" onclick="switchAuthTab('login')"
+            style="flex:1;padding:10px;border:none;border-radius:8px;cursor:pointer;font-family:'Syne',sans-serif;font-weight:700;font-size:0.88rem;background:var(--red);color:#fff;transition:all 0.2s;">
+            Sign In
+          </button>
+          <button id="tab-signup" onclick="switchAuthTab('signup')"
+            style="flex:1;padding:10px;border:none;border-radius:8px;cursor:pointer;font-family:'Syne',sans-serif;font-weight:700;font-size:0.88rem;background:transparent;color:var(--muted);transition:all 0.2s;">
+            Create Account
+          </button>
+        </div>
+
+        <!-- ── LOGIN ── -->
+        <div id="auth-login-panel">
+          <h2 style="font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800;margin-bottom:4px;">Welcome Back 👋</h2>
+          <p style="color:var(--muted);font-size:0.85rem;margin-bottom:24px;">Sign in to book emergency ambulances</p>
+          <div class="form-group">
+            <label>Phone Number</label>
+            <input type="tel" placeholder="+91 98765 43210" id="login-phone">
+          </div>
+          <div class="form-group" style="position:relative;">
+            <label>Password</label>
+            <input type="password" placeholder="••••••••" id="login-pass" style="padding-right:44px;">
+            <span onclick="togglePwd('login-pass',this)" style="position:absolute;right:14px;top:36px;cursor:pointer;font-size:1rem;color:var(--muted);">👁</span>
+          </div>
+          <div id="login-error" style="display:none;color:var(--red);font-size:0.8rem;margin-bottom:12px;padding:8px 12px;background:rgba(255,45,45,0.08);border-radius:8px;border:1px solid rgba(255,45,45,0.2);"></div>
+          <button class="btn btn-primary" onclick="doLogin()" style="margin-bottom:10px;">Sign In →</button>
+          <div style="text-align:right;margin-bottom:14px;"><a href="#" style="color:var(--muted);font-size:0.8rem;" onclick="return false;">Forgot password?</a></div>
+          <div class="divider"><span>or</span></div>
+          <button class="social-btn">📱 Continue with OTP</button>
+          <p style="text-align:center;margin-top:14px;font-size:0.82rem;color:var(--muted);">No account? <a href="#" style="color:var(--red);" onclick="switchAuthTab('signup');return false;">Create one free</a></p>
+        </div>
+
+        <!-- ── SIGNUP WIZARD ── -->
+        <div id="auth-signup-panel" style="display:none;">
+          <!-- Progress bar -->
+          <div style="display:flex;gap:6px;margin-bottom:20px;" id="reg-progress">
+            <div id="rp0" style="flex:1;height:4px;border-radius:2px;background:var(--red);transition:background 0.3s;"></div>
+            <div id="rp1" style="flex:1;height:4px;border-radius:2px;background:#DDE3F0;transition:background 0.3s;"></div>
+            <div id="rp2" style="flex:1;height:4px;border-radius:2px;background:#DDE3F0;transition:background 0.3s;"></div>
+            <div id="rp3" style="flex:1;height:4px;border-radius:2px;background:#DDE3F0;transition:background 0.3s;"></div>
+          </div>
+          <div id="reg-step-label" style="font-family:'Syne',sans-serif;font-size:0.72rem;color:var(--muted);letter-spacing:1px;margin-bottom:16px;">STEP 1 OF 4 — PERSONAL INFO</div>
+
+          <!-- REG STEP 0: Personal Info -->
+          <div id="reg0" class="reg-step">
+            <h2 style="font-family:'Syne',sans-serif;font-size:1.3rem;font-weight:800;margin-bottom:4px;">Personal Info 👤</h2>
+            <p style="color:var(--muted);font-size:0.83rem;margin-bottom:20px;">Basic details for your profile and emergency use</p>
+            <div class="form-row">
+              <div class="form-group"><label>First Name</label><input type="text" id="r-fname" placeholder="Arjun"></div>
+              <div class="form-group"><label>Last Name</label><input type="text" id="r-lname" placeholder="Sharma"></div>
+            </div>
+            <div class="form-group">
+              <label>Phone Number</label>
+              <div style="position:relative;">
+                <span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:0.88rem;">+91</span>
+                <input type="tel" id="r-phone" placeholder="98765 43210" style="padding-left:44px;">
+              </div>
+            </div>
+            <div class="form-group"><label>Email Address</label><input type="email" id="r-email" placeholder="arjun@email.com"></div>
+            <div class="form-row">
+              <div class="form-group"><label>Date of Birth</label><input type="date" id="r-dob"></div>
+              <div class="form-group"><label>Gender</label>
+                <select id="r-gender"><option>Male</option><option>Female</option><option>Other</option></select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group"><label>Blood Group</label>
+                <select id="r-blood"><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>O+</option><option>O-</option><option>AB+</option><option>AB-</option></select>
+              </div>
+              <div class="form-group"><label>Weight (kg)</label><input type="number" id="r-weight" placeholder="70"></div>
+            </div>
+            <div class="form-group"><label>Emergency Contact</label><input type="tel" id="r-emergency" placeholder="+91 99999 00000"></div>
+            <div id="reg0-error" style="display:none;color:var(--red);font-size:0.8rem;margin-bottom:10px;padding:8px 12px;background:rgba(255,45,45,0.08);border-radius:8px;border:1px solid rgba(255,45,45,0.2);"></div>
+            <button class="btn btn-primary" onclick="regNext(0)">Next: Medical History →</button>
+          </div>
+
+          <!-- REG STEP 1: Medical History -->
+          <div id="reg1" class="reg-step" style="display:none;">
+            <h2 style="font-family:'Syne',sans-serif;font-size:1.3rem;font-weight:800;margin-bottom:4px;">Medical History 🏥</h2>
+            <p style="color:var(--muted);font-size:0.83rem;margin-bottom:20px;">Helps doctors treat you faster on arrival</p>
+            <div class="form-group">
+              <label>Existing Conditions</label>
+              <div style="margin-top:8px;">
+                <span class="tag" onclick="toggleTag(this)">Diabetes</span>
+                <span class="tag" onclick="toggleTag(this)">Hypertension</span>
+                <span class="tag" onclick="toggleTag(this)">Asthma</span>
+                <span class="tag" onclick="toggleTag(this)">Heart Disease</span>
+                <span class="tag" onclick="toggleTag(this)">Kidney Disease</span>
+                <span class="tag" onclick="toggleTag(this)">Epilepsy</span>
+                <span class="tag" onclick="toggleTag(this)">Thyroid</span>
+                <span class="tag" onclick="toggleTag(this)">Cancer</span>
+                <span class="tag" onclick="toggleTag(this)">None</span>
+              </div>
+            </div>
+            <div class="form-group"><label>Allergies</label><input type="text" id="r-allergies" placeholder="e.g. Penicillin, Sulfa drugs"></div>
+            <div class="form-group"><label>Current Medications</label><textarea rows="3" id="r-meds" placeholder="List any medications you're currently taking..."></textarea></div>
+            <div class="form-row">
+              <div class="form-group"><label>Past Surgeries</label><input type="text" id="r-surgery" placeholder="e.g. Appendectomy 2018"></div>
+              <div class="form-group"><label>Insurance ID</label><input type="text" id="r-insurance" placeholder="INS-2024-XXXXXXXXX"></div>
+            </div>
+            <div style="display:flex;gap:10px;">
+              <button class="btn btn-outline" style="flex:1;" onclick="regBack(1)">← Back</button>
+              <button class="btn btn-primary" style="flex:2;" onclick="regNext(1)">Next: Location →</button>
+            </div>
+          </div>
+
+          <!-- REG STEP 2: Location -->
+          <div id="reg2" class="reg-step" style="display:none;">
+            <h2 style="font-family:'Syne',sans-serif;font-size:1.3rem;font-weight:800;margin-bottom:4px;">Home Location 📍</h2>
+            <p style="color:var(--muted);font-size:0.83rem;margin-bottom:16px;">Your default pickup point — drag pin to fine-tune</p>
+            <div id="gps-status" style="display:flex;align-items:center;gap:10px;background:var(--blue-light);border:1.5px solid rgba(26,86,219,0.2);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:0.82rem;color:var(--muted);">
+              <span id="gps-dot" style="width:10px;height:10px;border-radius:50%;background:var(--amber);flex-shrink:0;"></span>
+              <span id="gps-msg">Waiting for location permission…</span>
+            </div>
+            <div id="osm-map" style="height:240px;border-radius:14px;overflow:hidden;border:1.5px solid var(--border);margin-bottom:14px;box-shadow:0 2px 8px rgba(15,27,53,0.08);"></div>
+            <div class="form-group"><label>Detected Address</label><input type="text" id="loc-addr" placeholder="Fetching your address…"></div>
+            <div class="form-row">
+              <div class="form-group"><label>Latitude</label><input type="text" id="loc-lat" placeholder="—" readonly style="color:var(--muted);"></div>
+              <div class="form-group"><label>Longitude</label><input type="text" id="loc-lng" placeholder="—" readonly style="color:var(--muted);"></div>
+            </div>
+            <div class="form-group"><label>Landmark</label><input type="text" id="loc-landmark" placeholder="e.g. Near State Bank"></div>
+            <button class="btn btn-outline" style="margin-bottom:10px;width:100%;" onclick="fetchGPS()">📡 Re-fetch My Location</button>
+            <div style="display:flex;gap:10px;">
+              <button class="btn btn-outline" style="flex:1;" onclick="regBack(2)">← Back</button>
+              <button class="btn btn-primary" style="flex:2;" onclick="regNext(2)">Next: Set Password →</button>
+            </div>
+          </div>
+
+          <!-- REG STEP 3: Password -->
+          <div id="reg3" class="reg-step" style="display:none;">
+            <h2 style="font-family:'Syne',sans-serif;font-size:1.3rem;font-weight:800;margin-bottom:4px;">Set Password 🔒</h2>
+            <p style="color:var(--muted);font-size:0.83rem;margin-bottom:20px;">You'll use this to sign in next time</p>
+            <div class="form-group" style="position:relative;">
+              <label>Create Password</label>
+              <input type="password" placeholder="Minimum 8 characters" id="signup-pass" oninput="checkPwdStrength(this.value)" style="padding-right:44px;">
+              <span onclick="togglePwd('signup-pass',this)" style="position:absolute;right:14px;top:36px;cursor:pointer;font-size:1rem;color:var(--muted);">👁</span>
+              <div style="margin-top:8px;display:flex;gap:4px;">
+                <div id="psb1" style="flex:1;height:4px;border-radius:2px;background:#DDE3F0;transition:background 0.3s;"></div>
+                <div id="psb2" style="flex:1;height:4px;border-radius:2px;background:#DDE3F0;transition:background 0.3s;"></div>
+                <div id="psb3" style="flex:1;height:4px;border-radius:2px;background:#DDE3F0;transition:background 0.3s;"></div>
+                <div id="psb4" style="flex:1;height:4px;border-radius:2px;background:#DDE3F0;transition:background 0.3s;"></div>
+              </div>
+              <div id="pwd-strength-label" style="font-size:0.72rem;color:var(--muted);margin-top:4px;"></div>
+            </div>
+            <div class="form-group" style="position:relative;">
+              <label>Confirm Password</label>
+              <input type="password" placeholder="Re-enter password" id="signup-confirm-pass"
+                oninput="checkPassMatch(document.getElementById('signup-pass').value, this.value)" style="padding-right:44px;">
+              <span onclick="togglePwd('signup-confirm-pass',this)" style="position:absolute;right:14px;top:36px;cursor:pointer;font-size:1rem;color:var(--muted);">👁</span>
+              <div id="pass-match-msg" style="font-size:0.75rem;margin-top:5px;display:none;"></div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:16px;">
+              <input type="checkbox" id="agree-terms" style="margin-top:3px;accent-color:var(--red);">
+              <label for="agree-terms" style="font-size:0.8rem;color:var(--muted);cursor:pointer;">
+                I agree to the <a href="#" style="color:var(--red);">Terms of Service</a> and <a href="#" style="color:var(--red);">Privacy Policy</a>
+              </label>
+            </div>
+            <div id="signup-error" style="display:none;color:var(--red);font-size:0.8rem;margin-bottom:12px;padding:8px 12px;background:rgba(255,45,45,0.08);border-radius:8px;border:1px solid rgba(255,45,45,0.2);"></div>
+            <div style="display:flex;gap:10px;">
+              <button class="btn btn-outline" style="flex:1;" onclick="regBack(3)">← Back</button>
+              <button class="btn btn-primary" style="flex:2;background:var(--green);" onclick="finishSignup()">✓ Create My Account</button>
+            </div>
+          </div>
+
+          <p style="text-align:center;margin-top:16px;font-size:0.82rem;color:var(--muted);">Already registered? <a href="#" style="color:var(--red);" onclick="switchAuthTab('login');return false;">Sign in</a></p>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       LAYER 2 — HOME (Hospital list + Profile)
+  ══════════════════════════════════════════ -->
+  <div id="patient-home" style="display:none;flex-direction:column;min-height:100vh;">
+    <div class="topbar">
+      <div class="logo-sm">Health<span>Ride</span></div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span id="home-user-name" style="font-size:0.82rem;color:var(--muted);"></span>
+        <button class="back-btn" onclick="patientLogout()">Sign Out</button>
+      </div>
+    </div>
+
+    <!-- TAB: HOSPITALS -->
+    <div id="home-tab-hospitals" style="flex:1;overflow-y:auto;padding-bottom:80px;">
+      <div class="content">
+        <div style="margin-bottom:20px;">
+          <div style="font-family:'Syne',sans-serif;font-size:1.3rem;font-weight:800;margin-bottom:4px;">Find a Hospital 🏥</div>
+          <div style="color:var(--muted);font-size:0.85rem;margin-bottom:16px;">Nearby hospitals with live bed availability</div>
+          <div style="position:relative;">
+            <span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--muted);">🔍</span>
+            <input type="text" placeholder="Search hospitals, facilities…" oninput="filterHospitals(this.value)"
+              style="width:100%;background:var(--white);border:1.5px solid var(--border);color:var(--text);padding:12px 14px 12px 42px;border-radius:12px;font-family:'DM Sans',sans-serif;font-size:0.9rem;outline:none;">
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:20px;scrollbar-width:none;">
+          <button class="filter-pill active" onclick="setFilter(this,'all')">All</button>
+          <button class="filter-pill" onclick="setFilter(this,'cardiac')">🫀 Cardiac</button>
+          <button class="filter-pill" onclick="setFilter(this,'trauma')">🤕 Trauma</button>
+          <button class="filter-pill" onclick="setFilter(this,'neuro')">🧠 Neuro</button>
+          <button class="filter-pill" onclick="setFilter(this,'maternity')">🤰 Maternity</button>
+          <button class="filter-pill" onclick="setFilter(this,'icu')">🛏 ICU</button>
+        </div>
+        <div style="font-family:'Syne',sans-serif;font-size:0.8rem;color:var(--muted);letter-spacing:1px;margin-bottom:14px;">3 HOSPITALS NEAR YOU</div>
+        <div class="hospital-list" id="home-hospital-list">
+
+        <div class="hospital-card" data-tags="cardiac icu neuro trauma">
+          <div class="hospital-header">
+            <div>
+              <div class="hospital-name">City General Hospital</div>
+              <div style="color:var(--muted);font-size:0.78rem;margin-top:2px;">Bhatpara, WB • 1.2 km</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-family:'Syne',sans-serif;color:var(--green);font-size:0.9rem;font-weight:700;">~4 min</div>
+              <div style="color:var(--muted);font-size:0.75rem;">⭐ 4.7</div>
+            </div>
+          </div>
+          <div class="hospital-facilities">
+            <span class="facility-badge">ICU</span><span class="facility-badge">Cath Lab</span>
+            <span class="facility-badge">Neurology</span><span class="facility-badge">24/7 ER</span>
+            <span class="facility-badge">Blood Bank</span>
+          </div>
+          <div class="beds-row" style="margin-bottom:14px;">
+            <div class="bed-stat"><div class="num green">12</div><div class="lbl">ICU Beds</div></div>
+            <div class="bed-stat"><div class="num green">34</div><div class="lbl">General</div></div>
+            <div class="bed-stat"><div class="num red">2</div><div class="lbl">Trauma</div></div>
+          </div>
+          <div style="display:flex;gap:10px;">
+            <button class="btn btn-outline" style="flex:1;padding:10px;" onclick="openHospitalModal(0)">ℹ Info & Reviews</button>
+            <button class="btn btn-primary" style="flex:2;padding:10px;" onclick="openBooking(0)">🚑 Book Ambulance</button>
+          </div>
+        </div>
+
+        <div class="hospital-card" data-tags="icu nicu maternity cardiac">
+          <div class="hospital-header">
+            <div>
+              <div class="hospital-name">Apollo Lifeline</div>
+              <div style="color:var(--muted);font-size:0.78rem;margin-top:2px;">Kalyani, WB • 2.8 km</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-family:'Syne',sans-serif;color:var(--amber);font-size:0.9rem;font-weight:700;">~7 min</div>
+              <div style="color:var(--muted);font-size:0.75rem;">⭐ 4.9</div>
+            </div>
+          </div>
+          <div class="hospital-facilities">
+            <span class="facility-badge">NICU</span><span class="facility-badge">Cardiac ICU</span>
+            <span class="facility-badge">MRI/CT</span><span class="facility-badge">Dialysis</span>
+            <span class="facility-badge">Burn Unit</span>
+          </div>
+          <div class="beds-row" style="margin-bottom:14px;">
+            <div class="bed-stat"><div class="num green">6</div><div class="lbl">ICU Beds</div></div>
+            <div class="bed-stat"><div class="num green">28</div><div class="lbl">General</div></div>
+            <div class="bed-stat"><div class="num green">5</div><div class="lbl">Trauma</div></div>
+          </div>
+          <div style="display:flex;gap:10px;">
+            <button class="btn btn-outline" style="flex:1;padding:10px;" onclick="openHospitalModal(1)">ℹ Info & Reviews</button>
+            <button class="btn btn-primary" style="flex:2;padding:10px;" onclick="openBooking(1)">🚑 Book Ambulance</button>
+          </div>
+        </div>
+
+        <div class="hospital-card" data-tags="cardiac icu neuro maternity">
+          <div class="hospital-header">
+            <div>
+              <div class="hospital-name">Narayana Health</div>
+              <div style="color:var(--muted);font-size:0.78rem;margin-top:2px;">Barrackpore, WB • 4.1 km</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-family:'Syne',sans-serif;color:var(--red);font-size:0.9rem;font-weight:700;">~11 min</div>
+              <div style="color:var(--muted);font-size:0.75rem;">⭐ 4.5</div>
+            </div>
+          </div>
+          <div class="hospital-facilities">
+            <span class="facility-badge">Cardiology</span><span class="facility-badge">Oncology</span>
+            <span class="facility-badge">Pediatric ICU</span><span class="facility-badge">Ventilator</span>
+          </div>
+          <div class="beds-row" style="margin-bottom:14px;">
+            <div class="bed-stat"><div class="num green">9</div><div class="lbl">ICU Beds</div></div>
+            <div class="bed-stat"><div class="num red">4</div><div class="lbl">General</div></div>
+            <div class="bed-stat"><div class="num green">7</div><div class="lbl">Trauma</div></div>
+          </div>
+          <div style="display:flex;gap:10px;">
+            <button class="btn btn-outline" style="flex:1;padding:10px;" onclick="openHospitalModal(2)">ℹ Info & Reviews</button>
+            <button class="btn btn-primary" style="flex:2;padding:10px;" onclick="openBooking(2)">🚑 Book Ambulance</button>
+          </div>
+        </div>
+      </div><!-- end hospital-list -->
+      </div><!-- end content -->
+    </div><!-- end home-tab-hospitals -->
+
+    <!-- TAB: PROFILE -->
+    <div id="home-tab-profile" style="display:none;flex:1;overflow-y:auto;padding-bottom:80px;">
+      <div class="content">
+
+        <!-- Profile header card -->
+        <div style="background:linear-gradient(135deg,#FFF0F1 0%,#EFF6FF 100%);border:1.5px solid var(--border);border-radius:20px;padding:28px;text-align:center;margin-bottom:20px;position:relative;">
+          <div id="profile-avatar-circle" style="width:80px;height:80px;border-radius:50%;background:var(--red);display:flex;align-items:center;justify-content:center;font-size:2rem;margin:0 auto 14px;border:3px solid rgba(255,45,45,0.4);box-shadow:0 0 24px rgba(255,45,45,0.2);">👤</div>
+          <div id="profile-display-name" style="font-family:'Syne',sans-serif;font-size:1.3rem;font-weight:800;margin-bottom:4px;">—</div>
+          <div id="profile-display-phone" style="color:var(--text2);font-size:0.85rem;margin-bottom:4px;">—</div>
+          <div id="profile-display-email" style="color:var(--muted);font-size:0.82rem;margin-bottom:14px;">—</div>
+          <div style="display:flex;justify-content:center;gap:10px;">
+            <span id="profile-blood-badge" style="background:rgba(255,45,45,0.15);color:var(--red);border:1px solid rgba(255,45,45,0.3);padding:4px 14px;border-radius:20px;font-size:0.8rem;font-weight:700;">—</span>
+            <span id="profile-gender-badge" style="background:var(--off-white);border:1.5px solid var(--border);padding:4px 14px;border-radius:20px;font-size:0.8rem;color:var(--muted);">—</span>
+          </div>
+        </div>
+
+        <!-- View mode -->
+        <div id="profile-view-mode">
+          <!-- Personal Info -->
+          <div style="background:var(--white);border:1.5px solid var(--border);border-radius:16px;padding:22px;margin-bottom:16px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+              <div style="font-family:'Syne',sans-serif;font-size:0.8rem;color:var(--muted);letter-spacing:1px;">PERSONAL INFO</div>
+              <button onclick="enterEditMode()" style="background:none;border:1.5px solid var(--border);color:var(--muted);padding:6px 14px;border-radius:8px;cursor:pointer;font-size:0.78rem;font-family:'Syne',sans-serif;font-weight:600;transition:all 0.2s;" onmouseover="this.style.borderColor='var(--red)';this.style.color='var(--red)';" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)';">✏ Edit</button>
+            </div>
+            <div class="profile-info-grid" id="profile-info-grid"></div>
+          </div>
+
+          <!-- Medical Info -->
+          <div style="background:var(--white);border:1.5px solid var(--border);border-radius:16px;padding:22px;margin-bottom:16px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+              <div style="font-family:'Syne',sans-serif;font-size:0.8rem;color:var(--muted);letter-spacing:1px;">MEDICAL HISTORY</div>
+              <button onclick="enterEditMode('medical')" style="background:none;border:1.5px solid var(--border);color:var(--muted);padding:6px 14px;border-radius:8px;cursor:pointer;font-size:0.78rem;font-family:'Syne',sans-serif;font-weight:600;transition:all 0.2s;" onmouseover="this.style.borderColor='var(--red)';this.style.color='var(--red)';" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)';">✏ Edit</button>
+            </div>
+            <div id="profile-medical-grid"></div>
+          </div>
+
+          <!-- Account -->
+          <div style="background:var(--white);border:1.5px solid var(--border);border-radius:16px;padding:22px;margin-bottom:16px;">
+            <div style="font-family:'Syne',sans-serif;font-size:0.8rem;color:var(--muted);letter-spacing:1px;margin-bottom:18px;">ACCOUNT</div>
+            <button onclick="showChangePassword()" style="width:100%;background:var(--off-white);border:1.5px solid var(--border);color:var(--text);padding:12px 16px;border-radius:10px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:0.9rem;margin-bottom:10px;text-align:left;transition:all 0.2s;" onmouseover="this.style.borderColor='rgba(255,255,255,0.2)';" onmouseout="this.style.borderColor='var(--border)';">🔒 Change Password</button>
+            <button onclick="patientLogout()" style="width:100%;background:rgba(255,45,45,0.08);border:1px solid rgba(255,45,45,0.2);color:var(--red);padding:12px;border-radius:10px;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:0.9rem;text-align:left;transition:all 0.2s;" onmouseover="this.style.background='rgba(255,45,45,0.15)';" onmouseout="this.style.background='rgba(255,45,45,0.08)';">🚪 Sign Out</button>
+          </div>
+        </div>
+
+        <!-- Edit mode (hidden by default) -->
+        <div id="profile-edit-mode" style="display:none;">
+          <div style="background:var(--white);border:1.5px solid var(--border);border-radius:16px;padding:22px;margin-bottom:16px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+              <div style="font-family:'Syne',sans-serif;font-size:1rem;font-weight:700;" id="edit-section-title">Edit Personal Info</div>
+              <button onclick="cancelEdit()" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:1.2rem;">✕</button>
+            </div>
+
+            <!-- Personal edit fields -->
+            <div id="edit-personal-fields">
+              <div class="form-row">
+                <div class="form-group"><label>First Name</label><input type="text" id="e-fname"></div>
+                <div class="form-group"><label>Last Name</label><input type="text" id="e-lname"></div>
+              </div>
+              <div class="form-group"><label>Email Address</label><input type="email" id="e-email"></div>
+              <div class="form-group"><label>Emergency Contact</label><input type="tel" id="e-emergency"></div>
+              <div class="form-row">
+                <div class="form-group"><label>Date of Birth</label><input type="date" id="e-dob"></div>
+                <div class="form-group"><label>Gender</label>
+                  <select id="e-gender"><option>Male</option><option>Female</option><option>Other</option></select>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group"><label>Blood Group</label>
+                  <select id="e-blood"><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>O+</option><option>O-</option><option>AB+</option><option>AB-</option></select>
+                </div>
+                <div class="form-group"><label>Weight (kg)</label><input type="number" id="e-weight"></div>
+              </div>
+            </div>
+
+            <!-- Medical edit fields -->
+            <div id="edit-medical-fields" style="display:none;">
+              <div class="form-group">
+                <label>Conditions</label>
+                <div style="margin-top:8px;" id="edit-conditions-tags">
+                  <span class="tag" onclick="toggleTag(this)">Diabetes</span>
+                  <span class="tag" onclick="toggleTag(this)">Hypertension</span>
+                  <span class="tag" onclick="toggleTag(this)">Asthma</span>
+                  <span class="tag" onclick="toggleTag(this)">Heart Disease</span>
+                  <span class="tag" onclick="toggleTag(this)">Kidney Disease</span>
+                  <span class="tag" onclick="toggleTag(this)">Epilepsy</span>
+                  <span class="tag" onclick="toggleTag(this)">Thyroid</span>
+                  <span class="tag" onclick="toggleTag(this)">Cancer</span>
+                  <span class="tag" onclick="toggleTag(this)">None</span>
+                </div>
+              </div>
+              <div class="form-group"><label>Allergies</label><input type="text" id="e-allergies" placeholder="e.g. Penicillin"></div>
+              <div class="form-group"><label>Current Medications</label><textarea rows="3" id="e-meds" placeholder="List medications…"></textarea></div>
+              <div class="form-row">
+                <div class="form-group"><label>Past Surgeries</label><input type="text" id="e-surgery"></div>
+                <div class="form-group"><label>Insurance ID</label><input type="text" id="e-insurance"></div>
+              </div>
+            </div>
+
+            <div id="edit-save-error" style="display:none;color:var(--red);font-size:0.8rem;margin-bottom:12px;padding:8px 12px;background:rgba(255,45,45,0.08);border-radius:8px;border:1px solid rgba(255,45,45,0.2);"></div>
+            <div style="display:flex;gap:10px;margin-top:4px;">
+              <button class="btn btn-outline" style="flex:1;" onclick="cancelEdit()">Cancel</button>
+              <button class="btn btn-primary" style="flex:2;background:var(--green);" onclick="saveProfile()">✓ Save Changes</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Change password panel -->
+        <div id="profile-change-pwd" style="display:none;">
+          <div style="background:var(--white);border:1.5px solid var(--border);border-radius:16px;padding:22px;margin-bottom:16px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+              <div style="font-family:'Syne',sans-serif;font-size:1rem;font-weight:700;">Change Password 🔒</div>
+              <button onclick="showChangePassword(false)" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:1.2rem;">✕</button>
+            </div>
+            <div class="form-group" style="position:relative;">
+              <label>Current Password</label>
+              <input type="password" id="pwd-current" placeholder="••••••••" style="padding-right:44px;">
+              <span onclick="togglePwd('pwd-current',this)" style="position:absolute;right:14px;top:36px;cursor:pointer;color:var(--muted);">👁</span>
+            </div>
+            <div class="form-group" style="position:relative;">
+              <label>New Password</label>
+              <input type="password" id="pwd-new" placeholder="Min 8 chars, 1 uppercase, 1 number" style="padding-right:44px;" oninput="checkPwdStrength2(this.value)">
+              <span onclick="togglePwd('pwd-new',this)" style="position:absolute;right:14px;top:36px;cursor:pointer;color:var(--muted);">👁</span>
+              <div style="display:flex;gap:4px;margin-top:8px;">
+                <div id="cpb1" style="flex:1;height:4px;border-radius:2px;background:#DDE3F0;transition:background 0.3s;"></div>
+                <div id="cpb2" style="flex:1;height:4px;border-radius:2px;background:#DDE3F0;transition:background 0.3s;"></div>
+                <div id="cpb3" style="flex:1;height:4px;border-radius:2px;background:#DDE3F0;transition:background 0.3s;"></div>
+                <div id="cpb4" style="flex:1;height:4px;border-radius:2px;background:#DDE3F0;transition:background 0.3s;"></div>
+              </div>
+            </div>
+            <div class="form-group" style="position:relative;">
+              <label>Confirm New Password</label>
+              <input type="password" id="pwd-new-confirm" placeholder="Re-enter new password" style="padding-right:44px;">
+              <span onclick="togglePwd('pwd-new-confirm',this)" style="position:absolute;right:14px;top:36px;cursor:pointer;color:var(--muted);">👁</span>
+            </div>
+            <div id="pwd-change-error" style="display:none;color:var(--red);font-size:0.8rem;margin-bottom:12px;padding:8px 12px;background:rgba(255,45,45,0.08);border-radius:8px;border:1px solid rgba(255,45,45,0.2);"></div>
+            <div id="pwd-change-success" style="display:none;color:var(--green);font-size:0.8rem;margin-bottom:12px;padding:8px 12px;background:rgba(34,197,94,0.08);border-radius:8px;border:1px solid rgba(34,197,94,0.2);">✓ Password changed successfully!</div>
+            <button class="btn btn-primary" onclick="doChangePassword()">Update Password</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- BOTTOM NAV -->
+    <div style="position:fixed;bottom:0;left:0;right:0;background:var(--white);border-top:1.5px solid var(--border);box-shadow:0 -2px 12px rgba(15,27,53,0.07);display:flex;z-index:200;padding:8px 0 12px;">
+      <button id="nav-hospitals" onclick="switchHomeTab('hospitals')"
+        style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:none;cursor:pointer;padding:8px;transition:all 0.2s;">
+        <span style="font-size:1.3rem;">🏥</span>
+        <span id="nav-hospitals-label" style="font-family:'Syne',sans-serif;font-size:0.68rem;font-weight:700;color:var(--red);letter-spacing:0.3px;">Hospitals</span>
+      </button>
+      <button id="nav-profile" onclick="switchHomeTab('profile')"
+        style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:none;cursor:pointer;padding:8px;transition:all 0.2s;">
+        <span style="font-size:1.3rem;">👤</span>
+        <span id="nav-profile-label" style="font-family:'Syne',sans-serif;font-size:0.68rem;font-weight:700;color:var(--muted);letter-spacing:0.3px;">Profile</span>
+      </button>
+    </div>
+
+  </div><!-- end patient-home -->
+
+  <!-- ══════════════════════════════════════════
+       LAYER 3 — HOSPITAL INFO MODAL
+  ══════════════════════════════════════════ -->
+  <div id="hospital-modal" style="display:none;position:fixed;inset:0;background:rgba(15,27,53,0.5);z-index:500;overflow-y:auto;padding:24px;backdrop-filter:blur(4px);">
+    <div style="background:var(--white);border:1.5px solid var(--border);border-radius:20px;max-width:560px;margin:0 auto;padding:28px;position:relative;">
+      <button onclick="closeHospitalModal()" style="position:absolute;top:16px;right:16px;background:var(--off-white);border:1.5px solid var(--border);color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1rem;">✕</button>
+      <div id="modal-content"></div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       LAYER 4 — BOOKING & TRACKING
+  ══════════════════════════════════════════ -->
+  <div id="patient-booking" style="display:none;flex-direction:column;min-height:100vh;background:var(--off-white);">
+    <div class="topbar">
+      <button class="back-btn" onclick="closeBooking()">← Hospitals</button>
+      <div class="logo-sm">Health<span>Ride</span></div>
+      <span class="role-badge">Patient</span>
+    </div>
+    <div class="content">
+
+      <!-- Booking form -->
+      <div id="booking-form-wrap">
+        <div class="form-section">
+          <h2 id="booking-hosp-title">Book Ambulance</h2>
+          <p>Select emergency type and confirm your pickup</p>
+          <div class="form-group">
+            <label>Emergency Type</label>
+            <select id="booking-emergency">
+              <option>🫀 Cardiac Emergency</option>
+              <option>🧠 Neurological / Stroke</option>
+              <option>🤕 Trauma / Accident</option>
+              <option>🫁 Breathing Difficulty</option>
+              <option>🩸 Severe Bleeding</option>
+              <option>🤰 Maternity</option>
+              <option>🔥 Burns</option>
+              <option>💊 Overdose / Poisoning</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Pickup Address</label>
+            <input type="text" id="booking-address" placeholder="Your pickup location">
+          </div>
+          <div style="background:var(--blue-light);border:1.5px solid rgba(26,86,219,0.2);border-radius:12px;padding:16px;margin-bottom:18px;">
+            <div style="font-size:0.75rem;color:var(--muted);margin-bottom:8px;">PRE-ASSIGNED BED (AUTO)</div>
+            <div style="font-family:'Syne',sans-serif;font-size:2rem;font-weight:800;color:var(--blue);" id="booking-bed-preview">B-7</div>
+            <div style="color:var(--muted);font-size:0.78rem;" id="booking-ward-preview">ICU Ward · 3rd Floor</div>
+          </div>
+          <button class="btn btn-primary" style="background:var(--green);" onclick="confirmBooking()">🚑 Confirm & Dispatch Ambulance</button>
+        </div>
+      </div>
+
+      <!-- Tracking view (shown after confirm) -->
+      <div id="tracking-wrap" style="display:none;">
+        <div class="booking-confirm">
+          <div class="confirm-icon">✅</div>
+          <div class="confirm-title">Ambulance Dispatched!</div>
+          <div class="confirm-detail">Your bed is ready at <strong id="booked-hosp">City General Hospital</strong></div>
+          <div class="eta-badge" id="eta-val">4 <small>min ETA</small></div>
+          <div class="bed-assigned">
+            <div style="color:var(--muted);font-size:0.78rem;margin-bottom:4px;">YOUR PRE-ASSIGNED BED</div>
+            <div class="num" id="bed-num">B-7</div>
+            <div style="color:var(--muted);font-size:0.78rem;">ICU Ward • 3rd Floor</div>
+          </div>
+        </div>
+        <div class="tracking-bar">
+          <div class="track-step"><div class="track-dot done">✓</div><div class="track-label">Booked</div></div>
+          <div class="track-step"><div class="track-dot done">✓</div><div class="track-label">Driver<br>Assigned</div></div>
+          <div class="track-step"><div class="track-dot active">🚑</div><div class="track-label">En Route<br>to You</div></div>
+          <div class="track-step"><div class="track-dot">🏥</div><div class="track-label">Hospital<br>Ready</div></div>
+        </div>
+        <div class="map-container">
+          <div class="map-grid"></div>
+          <div class="map-road-h" style="top:50%"></div>
+          <div class="map-road-v" style="left:50%"></div>
+          <div class="map-route" style="top:48%;left:20%;width:55%;"></div>
+          <div style="position:absolute;top:48%;left:18%;transform:translate(-50%,-100%);">
+            <div class="map-pin-icon driver-pin" style="border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1rem;">🚑</div>
+          </div>
+          <div style="position:absolute;top:48%;left:73%;transform:translate(-50%,-100%);">
+            <div class="map-pin-icon patient" style="border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1rem;">📍</div>
+          </div>
+        </div>
+        <div class="driver-info-card">
+          <div class="patient-card-header">
+            <div class="avatar">🧑</div>
+            <div><div style="font-family:'Syne',sans-serif;font-weight:700;">Rajesh Kumar</div><div style="color:var(--text2);font-size:0.82rem;">Driver • Vehicle: WB-05-X 4421</div></div>
+            <button class="btn btn-green" style="margin-left:auto;padding:10px 18px;">📞 Call</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+
+<!-- ======= HOSPITAL PORTAL ======= -->
+<div id="screen-hospital" class="screen" style="background:var(--off-white);">
+  <div class="topbar" style="border-bottom:2px solid var(--border);">
+    <button class="back-btn" onclick="goHome()">← Home</button>
+    <div class="logo-sm">Health<span>Ride</span></div>
+    <span class="role-badge hospital">Hospital</span>
+  </div>
+  <div class="content">
+    <div style="margin-bottom:24px;">
+      <div style="font-family:var(--font-head);font-size:1.3rem;font-weight:800;margin-bottom:4px;">🏥 City General Hospital</div>
+      <div style="color:var(--muted);font-size:0.85rem;margin-top:2px;">Live Orders Dashboard — Auto Bed Assignment Active</div>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-card" style="border-left:4px solid var(--red);">
+        <div class="num text-red" style="color:var(--red)">3</div>
+        <div class="lbl">Incoming Orders</div>
+      </div>
+      <div class="stat-card" style="border-left:4px solid var(--green);">
+        <div class="num text-green" style="color:var(--green)">46</div>
+        <div class="lbl">Available Beds</div>
+      </div>
+      <div class="stat-card" style="border-left:4px solid var(--blue);">
+        <div class="num text-blue" style="color:var(--blue)">12</div>
+        <div class="lbl">ICU Beds Free</div>
+      </div>
+    </div>
+
+    <div style="font-family:var(--font-head);font-size:0.8rem;color:var(--muted);letter-spacing:1px;margin-bottom:12px;">INCOMING REQUESTS</div>
+    <div class="orders-grid">
+
+      <div class="order-card">
+        <div class="order-header">
+          <div class="patient-name">Arjun Sharma • A+</div>
+          <span class="status-pill new">🔴 NEW</span>
+        </div>
+        <div class="order-info">
+          🫀 Cardiac Emergency &nbsp;|&nbsp; Male, 34 yrs<br>
+          📍 42 MG Road, Bhatpara • 1.2 km away<br>
+          ⚠️ Diabetic, Asthmatic &nbsp;|&nbsp; Allergic to Penicillin
+        </div>
+        <div class="bed-assign-box">
+          <div>
+            <div class="ward-badge">AUTO-ASSIGNED BED</div>
+            <div class="bed-no">B-7 &nbsp;<span style="color:var(--muted);font-size:0.85rem;font-weight:400;">ICU Ward, 3rd Floor</span></div>
+          </div>
+          <button class="btn btn-green" style="padding:10px 18px;font-size:0.8rem;" onclick="acceptOrder(this)">✓ Accept</button>
+        </div>
+      </div>
+
+      <div class="order-card assigned">
+        <div class="order-header">
+          <div class="patient-name">Priya Nair • O-</div>
+          <span class="status-pill assigned">✅ ASSIGNED</span>
+        </div>
+        <div class="order-info">
+          🤰 Maternity Emergency &nbsp;|&nbsp; Female, 28 yrs<br>
+          📍 Kamarhati, WB • 2.0 km away<br>
+          ⚠️ No prior conditions &nbsp;|&nbsp; 36 weeks pregnant
+        </div>
+        <div class="bed-assign-box">
+          <div>
+            <div class="ward-badge">ASSIGNED BED</div>
+            <div class="bed-no">D-3 &nbsp;<span style="color:var(--muted);font-size:0.85rem;font-weight:400;">Maternity Ward, 2nd Floor</span></div>
+          </div>
+          <button class="btn btn-outline" style="padding:10px 18px;font-size:0.8rem;">Details</button>
+        </div>
+      </div>
+
+      <div class="order-card">
+        <div class="order-header">
+          <div class="patient-name">Ramesh Das • AB+</div>
+          <span class="status-pill new">🔴 NEW</span>
+        </div>
+        <div class="order-info">
+          🤕 Trauma / Accident &nbsp;|&nbsp; Male, 55 yrs<br>
+          📍 GT Road, Near Station • 0.8 km away<br>
+          ⚠️ Hypertension &nbsp;|&nbsp; Medications: Amlodipine 5mg
+        </div>
+        <div class="bed-assign-box">
+          <div>
+            <div class="ward-badge">AUTO-ASSIGNED BED</div>
+            <div class="bed-no">T-2 &nbsp;<span style="color:var(--muted);font-size:0.85rem;font-weight:400;">Trauma Ward, Ground Floor</span></div>
+          </div>
+          <button class="btn btn-green" style="padding:10px 18px;font-size:0.8rem;" onclick="acceptOrder(this)">✓ Accept</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ======= DRIVER PORTAL ======= -->
+<div id="screen-driver" class="screen" style="background:var(--off-white);">
+  <div class="topbar">
+    <button class="back-btn" onclick="goHome()">← Home</button>
+    <div class="logo-sm">Health<span>Ride</span></div>
+    <span class="role-badge driver">Driver</span>
+  </div>
+  <div class="content">
+    <div style="margin-bottom:16px;">
+      <div style="font-family:var(--font-head);font-size:1.1rem;font-weight:800;">🚑 Active Pickup</div>
+      <div style="color:var(--muted);font-size:0.82rem;">WB-05-X 4421 • Rajesh Kumar</div>
+    </div>
+
+    <!-- Real driver map powered by Leaflet + OSRM road routing -->
+    <div id="driver-map-container" style="height:340px;border-radius:16px;overflow:hidden;border:1.5px solid var(--border);position:relative;margin-bottom:20px;box-shadow:var(--shadow-md);">
+      <div id="driver-osm-map" style="height:100%;width:100%;"></div>
+      <!-- ETA overlay (updated dynamically) -->
+      <div id="driver-eta-box" style="position:absolute;top:12px;right:12px;background:rgba(255,255,255,0.95);backdrop-filter:blur(6px);border:1.5px solid var(--border);border-radius:10px;padding:10px 14px;text-align:center;z-index:999;">
+        <div id="driver-eta-val" style="font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800;color:var(--green);">…</div>
+        <div style="font-size:0.7rem;color:var(--muted);" id="driver-eta-lbl">calculating</div>
+      </div>
+      <!-- Route status -->
+      <div id="driver-route-status" style="position:absolute;bottom:12px;left:12px;background:rgba(255,255,255,0.92);backdrop-filter:blur(4px);border:1.5px solid var(--border);border-radius:8px;padding:6px 12px;font-size:0.75rem;color:var(--muted);z-index:999;">
+        🗺 Loading route…
+      </div>
+    </div>
+
+    <div class="driver-info-card">
+      <div style="font-family:var(--font-head);font-size:0.72rem;color:var(--blue);letter-spacing:1px;font-weight:700;margin-bottom:14px;">PATIENT INFO</div>
+      <div class="patient-card-header">
+        <div class="avatar">👤</div>
+        <div class="patient-details">
+          <h3>Arjun Sharma</h3>
+          <p>Male, 34 years • Blood: A+</p>
+        </div>
+        <button class="btn btn-outline" style="margin-left:auto;padding:8px 14px;font-size:0.8rem;">📞 Call</button>
+      </div>
+
+      <div class="info-grid">
+        <div class="info-item">
+          <div class="val text-red">🫀</div>
+          <div class="key">Cardiac</div>
+        </div>
+        <div class="info-item">
+          <div class="val">B-7</div>
+          <div class="key">Assigned Bed</div>
+        </div>
+        <div class="info-item">
+          <div class="val">1.2 km</div>
+          <div class="key">Distance</div>
+        </div>
+      </div>
+
+      <div class="emergency-strip">
+        <strong>⚠️ ALERT:</strong> Patient is Diabetic and Asthmatic. Allergic to <strong>Penicillin</strong>. Current meds: Metformin 500mg, Ventolin.
+      </div>
+
+      <hr class="sep">
+      <div style="font-family:var(--font-head);font-size:0.75rem;color:var(--muted);letter-spacing:1px;margin-bottom:12px;">DESTINATION</div>
+      <div style="display:flex;align-items:center;gap:14px;">
+        <div style="font-size:1.6rem;">🏥</div>
+        <div>
+          <div style="font-family:var(--font-head);font-weight:700;">City General Hospital</div>
+          <div style="color:var(--muted);font-size:0.82rem;">Bhatpara, WB • Bed B-7 ready</div>
+        </div>
+        <button class="btn btn-blue" style="margin-left:auto;padding:10px 14px;font-size:0.8rem;">Navigate</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let selectedPortal = '';
+
+// ── OSM MAP + GPS ──────────────────────────────────────────────
+let osmMap = null;
+let osmMarker = null;
+
+function initOSMMap(lat, lng) {
+  if (osmMap) {
+    osmMap.setView([lat, lng], 17);
+    osmMarker.setLatLng([lat, lng]);
+    return;
+  }
+
+  osmMap = L.map('osm-map').setView([lat, lng], 17);
+
+  // Dark tile layer from CartoDB
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '&copy; OpenStreetMap &copy; CartoDB',
+    subdomains: 'abcd',
+    maxZoom: 19
+  }).addTo(osmMap);
+
+  // Custom red draggable pin
+  const redIcon = L.divIcon({
+    html: `<div style="
+      background:#FF2D2D;
+      width:36px;height:36px;border-radius:50% 50% 50% 0;
+      transform:rotate(-45deg);
+      display:flex;align-items:center;justify-content:center;
+      box-shadow:0 4px 14px rgba(255,45,45,0.5);
+      border:2px solid #fff;
+    "><span style="transform:rotate(45deg);font-size:1rem;">📍</span></div>`,
+    className: '',
+    iconSize: [36, 36],
+    iconAnchor: [18, 36]
+  });
+
+  osmMarker = L.marker([lat, lng], { icon: redIcon, draggable: true }).addTo(osmMap);
+
+  // When pin is dragged → reverse geocode new position
+  osmMarker.on('dragend', function(e) {
+    const pos = e.target.getLatLng();
+    updateLocationFields(pos.lat, pos.lng);
+  });
+
+  // Click on map to move pin
+  osmMap.on('click', function(e) {
+    osmMarker.setLatLng(e.latlng);
+    updateLocationFields(e.latlng.lat, e.latlng.lng);
+  });
+}
+
+function setGPSStatus(state, msg) {
+  const dot = document.getElementById('gps-dot');
+  const txt = document.getElementById('gps-msg');
+  if (!dot || !txt) return;
+  const colors = { loading: '#F59E0B', success: '#22C55E', error: '#FF2D2D' };
+  dot.style.background = colors[state] || colors.loading;
+  if (state === 'loading') dot.style.animation = 'beat 1s infinite';
+  else dot.style.animation = 'none';
+  txt.textContent = msg;
+}
+
+async function reverseGeocode(lat, lng) {
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`,
+      { headers: { 'Accept-Language': 'en' } }
+    );
+    const data = await res.json();
+    return data.display_name || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+  } catch {
+    return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+  }
+}
+
+async function updateLocationFields(lat, lng) {
+  document.getElementById('loc-lat').value = lat.toFixed(6);
+  document.getElementById('loc-lng').value = lng.toFixed(6);
+  document.getElementById('loc-addr').value = 'Fetching address…';
+  const addr = await reverseGeocode(lat, lng);
+  document.getElementById('loc-addr').value = addr;
+}
+
+function fetchGPS() {
+  setGPSStatus('loading', 'Requesting GPS permission…');
+  if (!navigator.geolocation) {
+    setGPSStatus('error', 'Geolocation is not supported by your browser.');
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    async (pos) => {
+      const { latitude: lat, longitude: lng, accuracy } = pos.coords;
+      setGPSStatus('success', `📡 Location found — accuracy ±${Math.round(accuracy)}m. Drag the pin to adjust.`);
+      initOSMMap(lat, lng);
+      updateLocationFields(lat, lng);
+    },
+    (err) => {
+      const msgs = {
+        1: 'Permission denied. Please allow location access in your browser settings.',
+        2: 'Location unavailable. Check your GPS/network.',
+        3: 'Request timed out. Try again.'
+      };
+      setGPSStatus('error', msgs[err.code] || 'Unknown error getting location.');
+      // Fall back to a default location (Bhatpara, WB)
+      initOSMMap(22.8637, 88.4004);
+      updateLocationFields(22.8637, 88.4004);
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+  );
+}
+// ── END GPS ──────────────────────────────────────────────────
+
+// ══════════════════════════════════════════
+// PORTAL NAVIGATION
+// ══════════════════════════════════════════
+function enterPortal(type) {
+  selectedPortal = type;
+  document.getElementById('portal-select').style.display = 'none';
+  document.getElementById('screen-' + type).classList.add('active');
+  if (type === 'driver') setTimeout(() => initDriverMap(), 150);
+}
+
+function goHome() {
+  if (driverAnimFrame) { clearTimeout(driverAnimFrame); driverAnimFrame = null; }
+  document.getElementById('portal-select').style.display = 'flex';
+  ['patient','hospital','driver'].forEach(p => {
+    document.getElementById('screen-' + p).classList.remove('active');
+  });
+  // Reset patient to auth screen
+  showPatientLayer('auth');
+  switchAuthTab('login');
+}
+
+function showPatientLayer(layer) {
+  // layers: auth | home | booking
+  ['patient-auth','patient-home','patient-booking'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  });
+  const target = { auth:'patient-auth', home:'patient-home', booking:'patient-booking' }[layer];
+  if (target) document.getElementById(target).style.display = 'flex';
+}
+
+// ══════════════════════════════════════════
+// AUTH
+// ══════════════════════════════════════════
+const users = [
+  {
+    phone:'9876543210', password:'Test@1234', name:'Arjun Sharma', email:'arjun@email.com',
+    dob:'1990-05-15', gender:'Male', blood:'A+', weight:'68', emergency:'+91 98100 55321',
+    allergies:'Penicillin', medications:'Metformin 500mg, Ventolin inhaler',
+    surgeries:'None', insurance:'INS-2024-AR-5589',
+    conditions:['Diabetes','Asthma']
+  }
+];
+let currentUser = null;
+
+function switchAuthTab(tab) {
+  const isLogin = tab === 'login';
+  document.getElementById('auth-login-panel').style.display  = isLogin ? 'block' : 'none';
+  document.getElementById('auth-signup-panel').style.display = isLogin ? 'none'  : 'block';
+  document.getElementById('tab-login').style.cssText  = `flex:1;padding:10px;border:none;border-radius:8px;cursor:pointer;font-family:'Syne',sans-serif;font-weight:700;font-size:0.88rem;background:${isLogin?'var(--red)':'transparent'};color:${isLogin?'#fff':'var(--muted)'};transition:all 0.2s;`;
+  document.getElementById('tab-signup').style.cssText = `flex:1;padding:10px;border:none;border-radius:8px;cursor:pointer;font-family:'Syne',sans-serif;font-weight:700;font-size:0.88rem;background:${isLogin?'transparent':'var(--red)'};color:${isLogin?'var(--muted)':'#fff'};transition:all 0.2s;`;
+  if (!isLogin) { showRegStep(0); } // reset to first step on switch
+}
+
+function togglePwd(id, icon) {
+  const input = document.getElementById(id);
+  if (input.type === 'password') { input.type = 'text'; icon.textContent = '🙈'; }
+  else { input.type = 'password'; icon.textContent = '👁'; }
+}
+
+// ── Login ──
+function doLogin() {
+  const errEl = document.getElementById('login-error');
+  errEl.style.display = 'none';
+  const phone = document.getElementById('login-phone').value.replace(/\D/g,'').slice(-10);
+  const pass  = document.getElementById('login-pass').value;
+  if (!phone || phone.length < 10) { errEl.style.display='block'; errEl.textContent='⚠ Enter a valid 10-digit phone number.'; return; }
+  if (!pass)  { errEl.style.display='block'; errEl.textContent='⚠ Please enter your password.'; return; }
+  const user = users.find(u => u.phone === phone && u.password === pass);
+  if (!user) { errEl.style.display='block'; errEl.textContent='✗ Incorrect phone or password. (Try 9876543210 / Test@1234)'; return; }
+  currentUser = user;
+  enterPatientHome(user.name);
+}
+
+// ── Registration wizard ──
+let currentRegStep = 0;
+
+function showRegStep(n) {
+  document.querySelectorAll('.reg-step').forEach(el => el.style.display = 'none');
+  document.getElementById('reg' + n).style.display = 'block';
+  currentRegStep = n;
+  // Update progress bar
+  for (let i = 0; i < 4; i++) {
+    document.getElementById('rp' + i).style.background = i <= n ? 'var(--red)' : 'var(--border)';
+  }
+  const labels = ['STEP 1 OF 4 — PERSONAL INFO','STEP 2 OF 4 — MEDICAL HISTORY','STEP 3 OF 4 — HOME LOCATION','STEP 4 OF 4 — SET PASSWORD'];
+  document.getElementById('reg-step-label').textContent = labels[n];
+  if (n === 2) { setTimeout(() => { fetchGPS(); if (osmMap) setTimeout(() => osmMap.invalidateSize(), 200); }, 150); }
+}
+
+function regNext(step) {
+  const errId = 'reg' + step + '-error';
+  const errEl = document.getElementById(errId);
+  if (errEl) errEl.style.display = 'none';
+
+  if (step === 0) {
+    const fname = document.getElementById('r-fname').value.trim();
+    const lname = document.getElementById('r-lname').value.trim();
+    const phone = document.getElementById('r-phone').value.replace(/\D/g,'').slice(-10);
+    const email = document.getElementById('r-email').value.trim();
+    if (!fname || !lname) { errEl.style.display='block'; errEl.textContent='⚠ Please enter your full name.'; return; }
+    if (!phone || phone.length < 10) { errEl.style.display='block'; errEl.textContent='⚠ Enter a valid 10-digit phone.'; return; }
+    if (!email || !email.includes('@')) { errEl.style.display='block'; errEl.textContent='⚠ Enter a valid email address.'; return; }
+    if (users.find(u => u.phone === phone)) { errEl.style.display='block'; errEl.textContent='✗ Phone already registered. Please sign in.'; return; }
+  }
+  showRegStep(step + 1);
+}
+
+function regBack(step) { showRegStep(step - 1); }
+
+function checkPwdStrength(val) {
+  let score = 0;
+  if (val.length >= 8) score++;
+  if (/[A-Z]/.test(val)) score++;
+  if (/[0-9]/.test(val)) score++;
+  if (/[^A-Za-z0-9]/.test(val)) score++;
+  const colors = ['','#FF2D2D','#F59E0B','#3B82F6','#22C55E'];
+  const labels = ['','Weak','Fair','Good','Strong'];
+  for (let i = 1; i <= 4; i++) {
+    document.getElementById('psb'+i).style.background = i <= score ? colors[score] : 'var(--border)';
+  }
+  document.getElementById('pwd-strength-label').textContent = val.length ? labels[score] : '';
+  document.getElementById('pwd-strength-label').style.color = colors[score] || 'var(--muted)';
+  const conf = document.getElementById('signup-confirm-pass').value;
+  if (conf) checkPassMatch(val, conf);
+}
+
+function checkPassMatch(pass, confirm) {
+  const msg = document.getElementById('pass-match-msg');
+  msg.style.display = 'block';
+  msg.textContent   = pass === confirm ? '✓ Passwords match' : '✗ Passwords do not match';
+  msg.style.color   = pass === confirm ? 'var(--green)' : 'var(--red)';
+}
+
+function finishSignup() {
+  const errEl = document.getElementById('signup-error');
+  errEl.style.display = 'none';
+  const pass    = document.getElementById('signup-pass').value;
+  const confirm = document.getElementById('signup-confirm-pass').value;
+  const agreed  = document.getElementById('agree-terms').checked;
+  if (pass.length < 8)        { errEl.style.display='block'; errEl.textContent='⚠ Password must be at least 8 characters.'; return; }
+  if (!/[A-Z]/.test(pass))    { errEl.style.display='block'; errEl.textContent='⚠ Password needs at least one uppercase letter.'; return; }
+  if (!/[0-9]/.test(pass))    { errEl.style.display='block'; errEl.textContent='⚠ Password needs at least one number.'; return; }
+  if (pass !== confirm)       { errEl.style.display='block'; errEl.textContent='✗ Passwords do not match.'; return; }
+  if (!agreed)                { errEl.style.display='block'; errEl.textContent='⚠ Please agree to the Terms of Service.'; return; }
+
+  const fname = document.getElementById('r-fname').value.trim();
+  const lname = document.getElementById('r-lname').value.trim();
+  const phone = document.getElementById('r-phone').value.replace(/\D/g,'').slice(-10);
+  const email = document.getElementById('r-email').value.trim();
+  const newUser = {
+    phone, password: pass, email,
+    name: fname + ' ' + lname,
+    dob:       document.getElementById('r-dob').value,
+    gender:    document.getElementById('r-gender').value,
+    blood:     document.getElementById('r-blood').value,
+    weight:    document.getElementById('r-weight').value,
+    emergency: document.getElementById('r-emergency').value.trim(),
+    allergies: document.getElementById('r-allergies').value.trim(),
+    medications: document.getElementById('r-meds').value.trim(),
+    surgeries: document.getElementById('r-surgery').value.trim(),
+    insurance: document.getElementById('r-insurance').value.trim(),
+    conditions: [...document.querySelectorAll('#reg1 .tag.selected')].map(t=>t.textContent),
+  };
+  users.push(newUser);
+  currentUser = newUser;
+  enterPatientHome(newUser.name);
+}
+
+function enterPatientHome(name) {
+  document.getElementById('home-user-name').textContent = 'Hi, ' + name.split(' ')[0] + ' 👋';
+  const addr = document.getElementById('loc-addr');
+  if (addr && addr.value && addr.value !== 'Fetching your address…') {
+    document.getElementById('booking-address').value = addr.value;
+  }
+  renderProfileView();
+  switchHomeTab('hospitals');
+  showPatientLayer('home');
+}
+
+// ── HOME TAB SWITCHER ──
+function switchHomeTab(tab) {
+  const isHospitals = tab === 'hospitals';
+  document.getElementById('home-tab-hospitals').style.display = isHospitals ? 'block' : 'none';
+  document.getElementById('home-tab-profile').style.display   = isHospitals ? 'none'  : 'block';
+  document.getElementById('nav-hospitals-label').style.color  = isHospitals ? 'var(--red)' : 'var(--muted)';
+  document.getElementById('nav-profile-label').style.color    = isHospitals ? 'var(--muted)' : 'var(--red)';
+  if (!isHospitals) renderProfileView();
+}
+
+// ── PROFILE RENDER ──
+function renderProfileView() {
+  if (!currentUser) return;
+  const u = currentUser;
+
+  // Header
+  const initials = (u.name || '?').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+  document.getElementById('profile-avatar-circle').textContent = initials || '👤';
+  document.getElementById('profile-display-name').textContent  = u.name || '—';
+  document.getElementById('profile-display-phone').textContent = '+91 ' + (u.phone || '—');
+  document.getElementById('profile-display-email').textContent = u.email || '—';
+  document.getElementById('profile-blood-badge').textContent   = '🩸 ' + (u.blood || '—');
+  document.getElementById('profile-gender-badge').textContent  = u.gender || '—';
+
+  // Personal info grid
+  const infoGrid = document.getElementById('profile-info-grid');
+  infoGrid.innerHTML = [
+    { k:'Full Name',         v: u.name },
+    { k:'Phone',             v: '+91 ' + (u.phone||'—') },
+    { k:'Email',             v: u.email,      full:true },
+    { k:'Date of Birth',     v: u.dob || '—' },
+    { k:'Gender',            v: u.gender || '—' },
+    { k:'Blood Group',       v: u.blood || '—' },
+    { k:'Weight',            v: u.weight ? u.weight + ' kg' : '—' },
+    { k:'Emergency Contact', v: u.emergency || '—', full:true },
+  ].map(r => `
+    <div class="profile-info-item${r.full?' full':''}">
+      <div class="pkey">${r.k}</div>
+      <div class="pval">${r.v || '—'}</div>
+    </div>`).join('');
+
+  // Medical info
+  const medGrid = document.getElementById('profile-medical-grid');
+  const conditions = (u.conditions || []).join(', ') || 'None specified';
+  medGrid.innerHTML = [
+    { k:'Conditions',    v: conditions },
+    { k:'Allergies',     v: u.allergies || 'None' },
+    { k:'Medications',   v: u.medications || 'None' },
+    { k:'Past Surgeries',v: u.surgeries || 'None' },
+    { k:'Insurance ID',  v: u.insurance || '—' },
+  ].map(r => `
+    <div class="profile-med-row">
+      <span class="mkey">${r.k}</span>
+      <span class="mval">${r.v}</span>
+    </div>`).join('');
+}
+
+// ── EDIT MODE ──
+let editSection = 'personal';
+function enterEditMode(section = 'personal') {
+  editSection = section;
+  const u = currentUser;
+  document.getElementById('edit-section-title').textContent = section === 'medical' ? 'Edit Medical History' : 'Edit Personal Info';
+  document.getElementById('edit-personal-fields').style.display = section === 'personal' ? 'block' : 'none';
+  document.getElementById('edit-medical-fields').style.display  = section === 'medical'  ? 'block' : 'none';
+
+  if (section === 'personal') {
+    const [fname, ...rest] = (u.name || ' ').split(' ');
+    document.getElementById('e-fname').value     = fname || '';
+    document.getElementById('e-lname').value     = rest.join(' ') || '';
+    document.getElementById('e-email').value     = u.email || '';
+    document.getElementById('e-emergency').value = u.emergency || '';
+    document.getElementById('e-dob').value       = u.dob || '';
+    document.getElementById('e-weight').value    = u.weight || '';
+    setSelectVal('e-gender', u.gender || 'Male');
+    setSelectVal('e-blood',  u.blood  || 'O+');
+  } else {
+    document.getElementById('e-allergies').value = u.allergies || '';
+    document.getElementById('e-meds').value      = u.medications || '';
+    document.getElementById('e-surgery').value   = u.surgeries || '';
+    document.getElementById('e-insurance').value = u.insurance || '';
+    // Restore selected conditions
+    document.querySelectorAll('#edit-conditions-tags .tag').forEach(tag => {
+      tag.classList.toggle('selected', (u.conditions||[]).includes(tag.textContent));
+    });
+  }
+
+  document.getElementById('profile-view-mode').style.display    = 'none';
+  document.getElementById('profile-change-pwd').style.display   = 'none';
+  document.getElementById('profile-edit-mode').style.display    = 'block';
+  document.getElementById('edit-save-error').style.display      = 'none';
+}
+
+function cancelEdit() {
+  document.getElementById('profile-edit-mode').style.display = 'none';
+  document.getElementById('profile-view-mode').style.display = 'block';
+}
+
+function saveProfile() {
+  const errEl = document.getElementById('edit-save-error');
+  errEl.style.display = 'none';
+
+  if (editSection === 'personal') {
+    const fname = document.getElementById('e-fname').value.trim();
+    const lname = document.getElementById('e-lname').value.trim();
+    const email = document.getElementById('e-email').value.trim();
+    if (!fname || !lname) { errEl.style.display='block'; errEl.textContent='⚠ Name cannot be empty.'; return; }
+    if (!email || !email.includes('@')) { errEl.style.display='block'; errEl.textContent='⚠ Enter a valid email.'; return; }
+    currentUser.name      = fname + ' ' + lname;
+    currentUser.email     = email;
+    currentUser.emergency = document.getElementById('e-emergency').value.trim();
+    currentUser.dob       = document.getElementById('e-dob').value;
+    currentUser.weight    = document.getElementById('e-weight').value;
+    currentUser.gender    = document.getElementById('e-gender').value;
+    currentUser.blood     = document.getElementById('e-blood').value;
+    // Update name in topbar
+    document.getElementById('home-user-name').textContent = 'Hi, ' + fname + ' 👋';
+  } else {
+    currentUser.conditions  = [...document.querySelectorAll('#edit-conditions-tags .tag.selected')].map(t=>t.textContent);
+    currentUser.allergies   = document.getElementById('e-allergies').value.trim();
+    currentUser.medications = document.getElementById('e-meds').value.trim();
+    currentUser.surgeries   = document.getElementById('e-surgery').value.trim();
+    currentUser.insurance   = document.getElementById('e-insurance').value.trim();
+  }
+
+  cancelEdit();
+  renderProfileView();
+
+  // Flash success toast
+  showToast('✓ Profile updated successfully!');
+}
+
+// ── CHANGE PASSWORD ──
+function showChangePassword(show = true) {
+  document.getElementById('profile-change-pwd').style.display   = show ? 'block' : 'none';
+  document.getElementById('profile-view-mode').style.display    = show ? 'none'  : 'block';
+  document.getElementById('profile-edit-mode').style.display    = 'none';
+  if (show) {
+    document.getElementById('pwd-current').value = '';
+    document.getElementById('pwd-new').value = '';
+    document.getElementById('pwd-new-confirm').value = '';
+    document.getElementById('pwd-change-error').style.display = 'none';
+    document.getElementById('pwd-change-success').style.display = 'none';
+    for (let i=1;i<=4;i++) document.getElementById('cpb'+i).style.background='var(--border)';
+  }
+}
+
+function checkPwdStrength2(val) {
+  let score = 0;
+  if (val.length >= 8) score++;
+  if (/[A-Z]/.test(val)) score++;
+  if (/[0-9]/.test(val)) score++;
+  if (/[^A-Za-z0-9]/.test(val)) score++;
+  const colors = ['','#FF2D2D','#F59E0B','#3B82F6','#22C55E'];
+  for (let i=1;i<=4;i++) document.getElementById('cpb'+i).style.background = i<=score ? colors[score] : 'var(--border)';
+}
+
+function doChangePassword() {
+  const errEl     = document.getElementById('pwd-change-error');
+  const successEl = document.getElementById('pwd-change-success');
+  errEl.style.display = 'none'; successEl.style.display = 'none';
+  const current = document.getElementById('pwd-current').value;
+  const newPwd  = document.getElementById('pwd-new').value;
+  const confirm = document.getElementById('pwd-new-confirm').value;
+  if (current !== currentUser.password) { errEl.style.display='block'; errEl.textContent='✗ Current password is incorrect.'; return; }
+  if (newPwd.length < 8)               { errEl.style.display='block'; errEl.textContent='⚠ New password must be at least 8 characters.'; return; }
+  if (!/[A-Z]/.test(newPwd))           { errEl.style.display='block'; errEl.textContent='⚠ Must include at least one uppercase letter.'; return; }
+  if (!/[0-9]/.test(newPwd))           { errEl.style.display='block'; errEl.textContent='⚠ Must include at least one number.'; return; }
+  if (newPwd !== confirm)              { errEl.style.display='block'; errEl.textContent='✗ Passwords do not match.'; return; }
+  currentUser.password = newPwd;
+  // Also update in users array
+  const idx = users.findIndex(u => u.phone === currentUser.phone);
+  if (idx !== -1) users[idx].password = newPwd;
+  successEl.style.display = 'block';
+  setTimeout(() => showChangePassword(false), 1800);
+}
+
+// ── HELPERS ──
+function setSelectVal(id, val) {
+  const sel = document.getElementById(id);
+  if (!sel) return;
+  [...sel.options].forEach(o => o.selected = o.value === val || o.textContent === val);
+}
+
+function showToast(msg) {
+  const toast = document.createElement('div');
+  toast.textContent = msg;
+  toast.style.cssText = `position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:var(--green);color:#fff;padding:10px 22px;border-radius:10px;font-family:'Syne',sans-serif;font-size:0.85rem;font-weight:700;z-index:9999;box-shadow:0 8px 24px rgba(34,197,94,0.3);animation:fadeIn 0.3s ease;`;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 2500);
+}
+
+function patientLogout() {
+  currentUser = null;
+  showPatientLayer('auth');
+  switchAuthTab('login');
+  document.getElementById('login-phone').value = '';
+  document.getElementById('login-pass').value = '';
+}
+
+// ══════════════════════════════════════════
+// HOSPITAL LIST — filter + search
+// ══════════════════════════════════════════
+function filterHospitals(query) {
+  const q = query.toLowerCase();
+  document.querySelectorAll('#home-hospital-list .hospital-card').forEach(card => {
+    const text = card.textContent.toLowerCase();
+    card.style.display = text.includes(q) ? '' : 'none';
+  });
+}
+
+let activeFilter = 'all';
+function setFilter(btn, tag) {
+  activeFilter = tag;
+  document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('#home-hospital-list .hospital-card').forEach(card => {
+    if (tag === 'all') { card.style.display = ''; return; }
+    const tags = (card.dataset.tags || '').split(' ');
+    card.style.display = tags.includes(tag) ? '' : 'none';
+  });
+}
+
+// ══════════════════════════════════════════
+// HOSPITAL INFO MODAL
+// ══════════════════════════════════════════
+const HOSPITAL_DATA = [
+  {
+    name: 'City General Hospital',
+    address: 'Hospital Road, Bhatpara, West Bengal 743123',
+    phone: '+91 33 2540 1234',
+    established: '1978',
+    beds: 200, doctors: 85, rating: 4.7, reviews: 312,
+    accreditation: 'NABH Accredited',
+    facilities: ['24/7 Emergency','ICU (20 beds)','Cath Lab','Neurology','Blood Bank','Dialysis','CT/MRI','Pharmacy','Ambulance'],
+    specialities: ['Cardiology','Neurology','Orthopedics','General Surgery','Pediatrics','Gynecology'],
+    reviews_list: [
+      { name:'Rahul M.', stars:5, text:'Excellent emergency response. Bed was ready when we arrived.' },
+      { name:'Sanjana K.', stars:4, text:'Good doctors but waiting area could be cleaner.' },
+      { name:'Mohan Das', stars:5, text:'Saved my father\'s life. Staff was very professional.' }
+    ],
+    beds_live: { icu:12, general:34, trauma:2 }
+  },
+  {
+    name: 'Apollo Lifeline',
+    address: 'Kalyani Bypass, Kalyani, West Bengal 741235',
+    phone: '+91 33 2882 5500',
+    established: '2005',
+    beds: 350, doctors: 140, rating: 4.9, reviews: 589,
+    accreditation: 'JCI & NABH Accredited',
+    facilities: ['NICU','Cardiac ICU','MRI/CT','Burn Unit','Dialysis','Robotic Surgery','PICU','Maternity','Blood Bank'],
+    specialities: ['Cardiac Surgery','Neonatology','Burns & Plastic','Oncology','Nephrology','Neurosurgery'],
+    reviews_list: [
+      { name:'Priya S.', stars:5, text:'World class facility. The NICU team is outstanding.' },
+      { name:'Amit R.', stars:5, text:'My cardiac surgery went perfectly. Highly recommended.' },
+      { name:'Kaveri N.', stars:4, text:'Excellent care but parking is limited.' }
+    ],
+    beds_live: { icu:6, general:28, trauma:5 }
+  },
+  {
+    name: 'Narayana Health',
+    address: 'GT Road, Barrackpore, West Bengal 700120',
+    phone: '+91 33 2591 7700',
+    established: '2012',
+    beds: 280, doctors: 110, rating: 4.5, reviews: 241,
+    accreditation: 'NABH Accredited',
+    facilities: ['Cardiology OT','Oncology Ward','Pediatric ICU','Ventilator Support','CT Scan','Physiotherapy','Pharmacy','Ambulance'],
+    specialities: ['Oncology','Cardiology','Pediatrics','Orthopedics','Endocrinology'],
+    reviews_list: [
+      { name:'Suresh P.', stars:4, text:'Good oncology department. Staff is compassionate.' },
+      { name:'Lalita B.', stars:5, text:'Pediatric team is excellent with children.' },
+      { name:'Ramesh G.', stars:4, text:'Affordable rates with good quality care.' }
+    ],
+    beds_live: { icu:9, general:4, trauma:7 }
+  }
+];
+
+function openHospitalModal(index) {
+  const h = HOSPITAL_DATA[index];
+  const stars = (r) => '★'.repeat(Math.round(r)) + '☆'.repeat(5-Math.round(r));
+  document.getElementById('modal-content').innerHTML = `
+    <div style="margin-bottom:20px;">
+      <div style="font-family:'Syne',sans-serif;font-size:1.3rem;font-weight:800;margin-bottom:4px;">${h.name}</div>
+      <div style="color:var(--muted);font-size:0.82rem;margin-bottom:8px;">📍 ${h.address}</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+        <span style="background:rgba(34,197,94,0.12);color:var(--green);border:1px solid rgba(34,197,94,0.3);padding:3px 10px;border-radius:6px;font-size:0.75rem;font-weight:700;">${h.accreditation}</span>
+        <span style="color:#F59E0B;font-size:0.9rem;">${stars(h.rating)} ${h.rating} (${h.reviews} reviews)</span>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:20px;">
+      <div style="background:var(--off-white);border-radius:10px;padding:14px;text-align:center;">
+        <div style="font-family:'Syne',sans-serif;font-size:1.3rem;font-weight:800;">${h.beds}</div>
+        <div style="color:var(--muted);font-size:0.72rem;">Total Beds</div>
+      </div>
+      <div style="background:var(--off-white);border-radius:10px;padding:14px;text-align:center;">
+        <div style="font-family:'Syne',sans-serif;font-size:1.3rem;font-weight:800;">${h.doctors}</div>
+        <div style="color:var(--muted);font-size:0.72rem;">Doctors</div>
+      </div>
+      <div style="background:var(--off-white);border-radius:10px;padding:14px;text-align:center;">
+        <div style="font-family:'Syne',sans-serif;font-size:1.3rem;font-weight:800;">${h.established}</div>
+        <div style="color:var(--muted);font-size:0.72rem;">Est.</div>
+      </div>
+    </div>
+    <div style="margin-bottom:16px;">
+      <div style="font-family:'Syne',sans-serif;font-size:0.75rem;color:var(--muted);letter-spacing:1px;margin-bottom:8px;">LIVE BED AVAILABILITY</div>
+      <div style="display:flex;gap:10px;">
+        <div style="background:var(--off-white);border-radius:8px;padding:10px 16px;">
+          <div style="font-family:'Syne',sans-serif;font-size:1.2rem;font-weight:800;color:${h.beds_live.icu>5?'var(--green)':'var(--red)'};">${h.beds_live.icu}</div>
+          <div style="color:var(--muted);font-size:0.7rem;">ICU</div>
+        </div>
+        <div style="background:var(--off-white);border-radius:8px;padding:10px 16px;">
+          <div style="font-family:'Syne',sans-serif;font-size:1.2rem;font-weight:800;color:${h.beds_live.general>10?'var(--green)':'var(--amber)'};">${h.beds_live.general}</div>
+          <div style="color:var(--muted);font-size:0.7rem;">General</div>
+        </div>
+        <div style="background:var(--off-white);border-radius:8px;padding:10px 16px;">
+          <div style="font-family:'Syne',sans-serif;font-size:1.2rem;font-weight:800;color:${h.beds_live.trauma>3?'var(--green)':'var(--red)'};">${h.beds_live.trauma}</div>
+          <div style="color:var(--muted);font-size:0.7rem;">Trauma</div>
+        </div>
+      </div>
+    </div>
+    <div style="margin-bottom:16px;">
+      <div style="font-family:'Syne',sans-serif;font-size:0.75rem;color:var(--muted);letter-spacing:1px;margin-bottom:10px;">FACILITIES</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">${h.facilities.map(f=>`<span class="facility-badge">${f}</span>`).join('')}</div>
+    </div>
+    <div style="margin-bottom:16px;">
+      <div style="font-family:'Syne',sans-serif;font-size:0.75rem;color:var(--muted);letter-spacing:1px;margin-bottom:10px;">SPECIALITIES</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">${h.specialities.map(s=>`<span style="background:rgba(255,45,45,0.1);color:var(--red);border:1px solid rgba(255,45,45,0.2);padding:3px 8px;border-radius:6px;font-size:0.72rem;font-weight:600;">${s}</span>`).join('')}</div>
+    </div>
+    <div style="margin-bottom:20px;">
+      <div style="font-family:'Syne',sans-serif;font-size:0.75rem;color:var(--muted);letter-spacing:1px;margin-bottom:12px;">PATIENT REVIEWS</div>
+      ${h.reviews_list.map(r=>`
+        <div style="background:var(--off-white);border-radius:10px;padding:14px;margin-bottom:8px;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+            <span style="font-weight:600;font-size:0.85rem;">${r.name}</span>
+            <span style="color:#F59E0B;font-size:0.82rem;">${'★'.repeat(r.stars)}</span>
+          </div>
+          <div style="color:var(--muted);font-size:0.82rem;">${r.text}</div>
+        </div>
+      `).join('')}
+    </div>
+    <div style="display:flex;gap:10px;">
+      <a href="tel:${h.phone}" style="flex:1;display:block;">
+        <button class="btn btn-outline" style="width:100%;padding:12px;">📞 Call Hospital</button>
+      </a>
+      <button class="btn btn-primary" style="flex:2;padding:12px;" onclick="closeHospitalModal();openBooking(${index});">🚑 Book Ambulance</button>
+    </div>
+  `;
+  document.getElementById('hospital-modal').style.display = 'block';
+}
+
+function closeHospitalModal() {
+  document.getElementById('hospital-modal').style.display = 'none';
+}
+
+// ══════════════════════════════════════════
+// BOOKING
+// ══════════════════════════════════════════
+let bookingHospitalIndex = 0;
+const BED_AUTO = [
+  { bed:'B-7', ward:'ICU Ward · 3rd Floor' },
+  { bed:'C-12', ward:'Cardiac ICU · 2nd Floor' },
+  { bed:'A-3', ward:'General Ward · 1st Floor' }
+];
+
+function openBooking(index) {
+  bookingHospitalIndex = index;
+  const h = HOSPITAL_DATA[index];
+  const b = BED_AUTO[index];
+  document.getElementById('booking-hosp-title').textContent = '🚑 ' + h.name;
+  document.getElementById('booking-bed-preview').textContent = b.bed;
+  document.getElementById('booking-ward-preview').textContent = b.ward;
+  // Pre-fill address
+  const addr = document.getElementById('loc-addr');
+  if (addr && addr.value && addr.value !== 'Fetching your address…') {
+    document.getElementById('booking-address').value = addr.value;
+  }
+  document.getElementById('booking-form-wrap').style.display = 'block';
+  document.getElementById('tracking-wrap').style.display = 'none';
+  showPatientLayer('booking');
+}
+
+function closeBooking() { showPatientLayer('home'); }
+
+function confirmBooking() {
+  const h = HOSPITAL_DATA[bookingHospitalIndex];
+  const b = BED_AUTO[bookingHospitalIndex];
+  document.getElementById('booked-hosp').textContent = h.name;
+  document.getElementById('bed-num').textContent = b.bed;
+  document.getElementById('eta-val').innerHTML = '~4 <small>min ETA</small>';
+  document.getElementById('booking-form-wrap').style.display = 'none';
+  document.getElementById('tracking-wrap').style.display = 'block';
+}
+
+function toggleTag(el) { el.classList.toggle('selected'); }
+function acceptOrder(btn) {
+  const card = btn.closest('.order-card');
+  card.classList.add('assigned');
+  card.querySelector('.status-pill').className = 'status-pill assigned';
+  card.querySelector('.status-pill').textContent = '✅ ASSIGNED';
+  btn.textContent = '✓ Accepted'; btn.classList.replace('btn-green','btn-outline'); btn.disabled = true;
+}
+
+// ── DRIVER MAP (Leaflet + OSRM real road routing) ──────────────
+let driverMap = null;
+let driverMarker = null;
+let patientMarker = null;
+let hospitalMarker = null;
+let routeLayer = null;
+let driverAnimFrame = null;
+let routeCoords = [];
+let routeIndex = 0;
+
+// Demo coordinates around Bhatpara, West Bengal
+const DRIVER_START  = { lat: 22.8710, lng: 88.3940 }; // driver start
+const PATIENT_POS   = { lat: 22.8637, lng: 88.4004 }; // patient
+const HOSPITAL_POS  = { lat: 22.8580, lng: 88.3890 }; // hospital
+
+function makeIcon(emoji, color, size = 38) {
+  return L.divIcon({
+    html: `<div style="
+      background:${color};width:${size}px;height:${size}px;
+      border-radius:50%;display:flex;align-items:center;
+      justify-content:center;font-size:${size*0.55}px;
+      border:2px solid rgba(255,255,255,0.25);
+      box-shadow:0 4px 16px rgba(0,0,0,0.5);">${emoji}</div>`,
+    className: '', iconSize: [size, size], iconAnchor: [size/2, size/2]
+  });
+}
+
+async function fetchRoadRoute(from, to) {
+  const url = `https://router.project-osrm.org/route/v1/driving/` +
+    `${from.lng},${from.lat};${to.lng},${to.lat}` +
+    `?overview=full&geometries=geojson&steps=false`;
+  try {
+    const res = await fetch(url);
+    const data = await res.json();
+    if (data.code === 'Ok' && data.routes.length) {
+      const route = data.routes[0];
+      const coords = route.geometry.coordinates.map(c => [c[1], c[0]]); // [lat,lng]
+      const distKm  = (route.distance / 1000).toFixed(1);
+      const durMin  = Math.round(route.duration / 60);
+      return { coords, distKm, durMin };
+    }
+  } catch(e) { console.warn('OSRM error', e); }
+  return null;
+}
+
+async function initDriverMap() {
+  if (driverMap) { driverMap.invalidateSize(); return; }
+
+  driverMap = L.map('driver-osm-map', { zoomControl: false }).setView(
+    [PATIENT_POS.lat, PATIENT_POS.lng], 14
+  );
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '© OpenStreetMap © CartoDB',
+    subdomains: 'abcd', maxZoom: 19
+  }).addTo(driverMap);
+
+  L.control.zoom({ position: 'bottomright' }).addTo(driverMap);
+
+  // Markers
+  driverMarker   = L.marker([DRIVER_START.lat, DRIVER_START.lng],  { icon: makeIcon('🚑','#22C55E', 42), zIndexOffset: 1000 }).addTo(driverMap).bindTooltip('You (Driver)', {permanent:false});
+  patientMarker  = L.marker([PATIENT_POS.lat,  PATIENT_POS.lng],   { icon: makeIcon('📍','#FF2D2D', 38) }).addTo(driverMap).bindTooltip('Patient: Arjun Sharma', {permanent:true, direction:'top', offset:[0,-22]});
+  hospitalMarker = L.marker([HOSPITAL_POS.lat, HOSPITAL_POS.lng],  { icon: makeIcon('🏥','#3B82F6', 36) }).addTo(driverMap).bindTooltip('City General Hospital', {permanent:false});
+
+  // Fetch real road route: Driver → Patient
+  document.getElementById('driver-route-status').textContent = '🗺 Fetching road route…';
+  const result = await fetchRoadRoute(DRIVER_START, PATIENT_POS);
+
+  if (result) {
+    routeCoords = result.coords;
+
+    // Draw the road-following polyline
+    routeLayer = L.polyline(routeCoords, {
+      color: '#22C55E',
+      weight: 5,
+      opacity: 0.85,
+      dashArray: null,
+      lineJoin: 'round'
+    }).addTo(driverMap);
+
+    // Also draw faint line to hospital
+    const hospResult = await fetchRoadRoute(PATIENT_POS, HOSPITAL_POS);
+    if (hospResult) {
+      L.polyline(hospResult.coords, {
+        color: '#3B82F6', weight: 3, opacity: 0.4, dashArray: '8 6'
+      }).addTo(driverMap);
+    }
+
+    // Fit map to show full route
+    driverMap.fitBounds(routeLayer.getBounds(), { padding: [48, 48] });
+
+    // Update ETA box
+    document.getElementById('driver-eta-val').textContent = result.durMin + ' min';
+    document.getElementById('driver-eta-lbl').textContent = `${result.distKm} km to patient`;
+    document.getElementById('driver-route-status').textContent =
+      `✅ Road route loaded • ${result.coords.length} waypoints`;
+
+    // Animate ambulance along the real road
+    animateAmbulance();
+  } else {
+    document.getElementById('driver-route-status').textContent = '⚠ Route fetch failed — check network';
+    document.getElementById('driver-eta-val').textContent = '~4 min';
+    document.getElementById('driver-eta-lbl').textContent = 'estimate';
+  }
+}
+
+function animateAmbulance() {
+  if (routeCoords.length < 2) return;
+  routeIndex = 0;
+  const totalSteps = routeCoords.length;
+  const totalDuration = 28000; // animate over 28s for demo
+  const stepDelay = totalDuration / totalSteps;
+
+  function step() {
+    if (routeIndex >= totalSteps) {
+      // Reached patient — flash marker
+      document.getElementById('driver-eta-val').textContent = 'Arrived';
+      document.getElementById('driver-eta-lbl').textContent = 'at patient';
+      document.getElementById('driver-route-status').textContent = '🚑 Ambulance reached patient';
+      return;
+    }
+    const [lat, lng] = routeCoords[routeIndex];
+    driverMarker.setLatLng([lat, lng]);
+
+    // Update remaining ETA based on progress
+    const remaining = Math.ceil((totalSteps - routeIndex) / totalSteps * 4);
+    if (remaining > 0) {
+      document.getElementById('driver-eta-val').textContent = remaining + ' min';
+    }
+
+    routeIndex++;
+    driverAnimFrame = setTimeout(step, stepDelay);
+  }
+  step();
+}
+
+// ── END DRIVER MAP ─────────────────────────────────────────────
+</script>
+</body>
+</html>
